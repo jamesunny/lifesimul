@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Headless end-to-end verification for Starlight Chronicle (별빛 연대기)."""
+"""인생여권(lifesimul) 로컬 E2E 검증 — Playwright (모바일 세로뷰 390×844 + 데스크톱 1320×900).
+
+검증 범위
+  · 타이틀 → 인트로 → 출생지 결정(출생 통계/직접 선택) → 출생 공개 → 8살부터 플레이
+  · 행동력·공부·다음 해·자산/현금 변화, 생애 단계 전환(Phaser 장면)
+  · Phaser 3 캔버스 · 아트 이미지 로드(200 OK, naturalWidth > 0) · 콘솔/페이지 에러 0
+  · 모바일 가로 넘침 없음, 데스크톱 중앙 모바일 프레임
+"""
 import http.server
 import json
 import os
@@ -7,15 +14,23 @@ import socketserver
 import sys
 import threading
 import time
+
+# Chromium 이 요구하는 공유 라이브러리(이 작업 환경의 vendor-libs)가 있으면 자동으로 잡아 준다.
+_VL = '/workspace/vendor-libs/root/usr/lib/x86_64-linux-gnu'
+if os.path.isdir(_VL):
+    os.environ['LD_LIBRARY_PATH'] = _VL + ':/workspace/vendor-libs/root/lib/x86_64-linux-gnu:' + os.environ.get('LD_LIBRARY_PATH', '')
+
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get('SHOT_DIR', '/workspace/downloads')
 os.makedirs(OUT, exist_ok=True)
 
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
 
 handler = lambda *a, **kw: Quiet(*a, directory=ROOT, **kw)
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), handler)
@@ -25,259 +40,265 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{port}/index.html'
 
 results = []
+
+
 def check(name, cond, extra=''):
     results.append((name, bool(cond), extra))
     print(('PASS ' if cond else 'FAIL ') + name + ((' — ' + str(extra)) if extra else ''))
 
-def run_playthrough(page, auto=True, max_seconds=120):
-    """Play one full life quickly using the debug speed handle."""
-    page.evaluate("() => { const G = window.__lifesimul; G.play.speed = 400; G.play.paused = false; }")
-    if auto:
-        if not page.evaluate("() => window.__lifesimul.play.auto"):
-            page.click('#btn-auto')
-    else:
-        page.evaluate("() => { if (window.__lifesimul.play.auto) document.querySelector('#btn-auto').click(); }")
-    offers_clicked = 0
-    milestones = 0
-    notes = ['첫 기억은 노란 저녁이었다', '천천히 걷기로 했다', '가족과 밥 먹는 시간', '엄마의 손', '바다를 보러 가고 싶다']
+
+JS_STATE = """() => {
+  const G = window.LifeGame || {};
+  const S = G.S;
+  const game = window.__phaserGame;
+  const scene = game && game.scene && game.scene.keys ? game.scene.keys.stage : null;
+  return {
+    hasGame: !!G,
+    age: S ? S.age : null,
+    alive: S ? S.alive : null,
+    money: S ? S.money : null,
+    smart: S ? S.stats.smart : null,
+    happy: S ? S.stats.happy : null,
+    ap: S ? S.ap : null,
+    apMax: S ? S.apMax : null,
+    birth: S ? S.birth : null,
+    stage: scene ? scene.stageKey : null,
+    hasChar: !!(scene && scene.char),
+    bgLoaded: scene ? Object.keys(scene.bgs || {}).length : 0,
+  };
+}"""
+
+
+def wait_until(fn, timeout=8.0, step=0.15):
     t0 = time.time()
-    while time.time() - t0 < max_seconds:
-        st = page.evaluate("""() => ({
-            screen: window.__lifesimul.screen,
-            overlay: !document.querySelector('#overlay').hidden,
-            hasMilestone: !!document.querySelector('#ms-continue'),
-            hasOffer: !!document.querySelector('#offer-opts'),
-            age: window.__lifesimul.life ? window.__lifesimul.life.age : -1,
-            died: window.__lifesimul.life ? !window.__lifesimul.life.alive : false,
-        })""")
-        if st['screen'] == 'summary':
+    while time.time() - t0 < timeout:
+        try:
+            if fn():
+                return True
+        except Exception:
+            pass
+        time.sleep(step)
+    return False
+
+
+def advance_year(page):
+    """다음 해로 넘어가기 — 중간에 뜨는 랜덤 이벤트/선택 시트는 첫 선택지로 넘긴다."""
+    page.click('button.next-year-btn')
+    page.wait_for_timeout(320)
+    for _ in range(5):
+        if not page.is_visible('#sheetBackdrop'):
             break
-        if st['overlay'] and st['hasMilestone']:
-            page.fill('#ms-note', notes[milestones % len(notes)])
-            page.click('#ms-continue')
-            milestones += 1
-            page.wait_for_timeout(120)
-            continue
-        if st['overlay'] and st['hasOffer']:
-            if not auto:
-                page.click('.offer-opt >> nth=0')
-                offers_clicked += 1
-            page.wait_for_timeout(150)
-            continue
+        if page.locator('.sheet-option').count() > 0:
+            page.locator('.sheet-option').first.click()
+        elif page.locator('#sheetContent button').count() > 0:
+            page.locator('#sheetContent button').first.click()
+        page.wait_for_timeout(280)
+    page.wait_for_timeout(220)
+
+
+def run_mobile(browser):
+    errors, console_err, bad_resp = [], [], []
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR', is_mobile=True, has_touch=True, device_scale_factor=2)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+    page.on('console', lambda m: console_err.append(m.text) if m.type == 'error' else None)
+    page.on('response', lambda r: bad_resp.append(f'{r.status} {r.url}') if r.status >= 400 else None)
+
+    page.goto(URL, wait_until='load')
+    page.wait_for_timeout(2200)
+
+    # ---- 타이틀 화면 ----
+    check('title (ko)', '인생여권' in page.title() and '나의 인생 시뮬레이션' in page.title(), page.title())
+    check('title screen visible', page.is_visible('#titleScreen'))
+    check('hero art loaded (naturalWidth > 0)', page.eval_on_selector('.title-bg', 'e => e.naturalWidth > 0 && e.complete'), page.eval_on_selector('.title-bg', 'e => e.naturalWidth'))
+    check('apex title logo is 인생여권', page.inner_text('.title-logo').strip() == '인생여권', page.inner_text('.title-logo'))
+    ov = page.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+    check('mobile: no horizontal overflow at title', ov <= 2, ov)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-home.png'))
+
+    # ---- Phaser 3 ----
+    check('Phaser 3 game booted', page.evaluate("() => !!(window.__phaserGame && window.__phaserGame.canvas)"))
+    check('Phaser canvas has size', page.evaluate("() => { const c=window.__phaserGame && window.__phaserGame.canvas; if(!c) return 0; const r=c.getBoundingClientRect(); return Math.round(r.width) > 200 && Math.round(r.height) > 400; }"))
+    check('Phaser version 3.90', page.evaluate("() => window.Phaser && window.Phaser.VERSION && window.Phaser.VERSION.indexOf('3.') === 0"), page.evaluate("() => window.Phaser && window.Phaser.VERSION"))
+
+    # ---- 인트로 ----
+    page.click('#titleScreen')
+    page.wait_for_timeout(350)
+    check('intro screen visible after tap', page.is_visible('#introScreen'))
+    check('cover art loaded (lazy)', page.eval_on_selector('.intro-cover', 'e => e.naturalWidth > 0 && e.complete'), page.eval_on_selector('.intro-cover', 'e => e.naturalWidth'))
+    check('birth picker defaults to random statistics', 'selected' in page.get_attribute('#birthRandom', 'class'))
+    check('birth preview (random) mentions 출생', '출생' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:50])
+
+    # 직접 고르기 → 국가 선택
+    page.click('#birthChoose')
+    page.wait_for_timeout(150)
+    check('choose mode reveals country select', page.is_visible('#birthCountry'))
+    page.select_option('#birthCountry', 'KOR')
+    page.wait_for_timeout(150)
+    check('choose preview shows 대한민국', '대한민국' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-intro.png'))
+
+    # 인트로: 이름/성별/재능 선택
+    page.fill('#nameInput', '박여권')
+    page.click('#genderF')
+    check('gender female selected', 'selected' in page.get_attribute('#genderF', 'class'))
+    page.click('.talent-btn[data-t="학업"]')
+    check('talent study selected', 'selected' in page.get_attribute('.talent-btn[data-t="학업"]', 'class'))
+
+    # 출생 통계로 뽑기로 전환 후 시작
+    page.click('#birthRandom')
+    page.wait_for_timeout(150)
+    page.click('#introScreen .start-btn')
+    page.wait_for_timeout(700)
+    check('birth reveal screen visible', page.is_visible('#birthScreen'))
+    country = page.inner_text('#birthCountry').strip()
+    city = page.inner_text('#birthCity').strip()
+    check('birth reveal shows a country', len(country) > 0, country)
+    check('birth reveal shows a city / urban flag', len(city) > 1, city)
+    facts = page.inner_text('#birthFacts')
+    check('birth facts show 가정 형편 + 기대수명', ('가정 형편' in facts) and ('기대수명' in facts), facts.replace('\n', ' ')[:80])
+    map_px = page.evaluate("() => { const c=document.getElementById('birthMap'); const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=40) if (d[i]>10) n++; return n; }")
+    check('birth world map canvas drawn', map_px > 500, map_px)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-birth.png'))
+
+    # ---- 인생 시작 ----
+    page.click('#btnBirthGo')
+    page.wait_for_timeout(1600)
+    check('header visible (paspport strip)', page.is_visible('#header'))
+    check('name applied', page.inner_text('#nameLabel').strip() == '박여권', page.inner_text('#nameLabel'))
+    check('age starts at 8 (초등학생)', page.inner_text('#ageBadge').replace('\n', '').replace(' ', '').startswith('8'), page.inner_text('#ageBadge').replace('\n', ' '))
+    check('birthplace recorded in header', country in page.inner_text('#birthLabel'), page.inner_text('#birthLabel'))
+    check('starting money is a 만원 amount', page.inner_text('#moneyLabel').endswith('만원'), page.inner_text('#moneyLabel'))
+    check('action points 4/4 at age 8', page.inner_text('#apCount').strip() == '4/4', page.inner_text('#apCount'))
+
+    entries = page.locator('#logFeed .entry').count()
+    check('log has birth + school entries (>=8)', entries >= 8, entries)
+    log0 = page.locator('#logFeed .entry .txt').nth(0).inner_text()
+    check('first log line is about birthplace', '에서 태어났다' in log0, log0)
+    log_has_birth = page.locator('#logFeed').inner_text()
+    check('log mentions 가정 형편', '가정 형편' in log_has_birth)
+
+    st = page.evaluate(JS_STATE)
+    check('state has birth object', bool(st['birth']) and st['birth']['code'] is not None, (st['birth'] or {}).get('code'))
+    check('stage window shows Phaser scene stage child', st['stage'] == 'child', st['stage'])
+    wait_until(lambda: page.evaluate(JS_STATE)['hasChar'], timeout=6)
+    st = page.evaluate(JS_STATE)
+    check('pixel character sprite loaded in Phaser', st['hasChar'] is True)
+    check('stage background textures loaded (>=6)', st['bgLoaded'] >= 6, st['bgLoaded'])
+
+    ov2 = page.evaluate('document.documentElement.scrollWidth - window.innerWidth')
+    check('mobile: no horizontal overflow in play view', ov2 <= 2, ov2)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-play.png'))
+
+    # ---- 행동력 · 활동(공부) ----
+    smart0 = st['smart']
+    ap0 = page.inner_text('#apCount').strip()
+    page.click('#btnActivity')
+    page.wait_for_timeout(300)
+    check('activity sheet opens', page.is_visible('#sheetBackdrop'))
+    page.locator('.sheet-option').first.click()
+    page.wait_for_timeout(500)
+    st_after = page.evaluate(JS_STATE)
+    check('study raises 지능', st_after['smart'] > smart0, f"{smart0} -> {st_after['smart']}")
+    check('action point consumed', st_after['ap'] == 3, f"{ap0} -> {st_after['ap']}")
+
+    # ---- 다음 해로 넘어가기 ----
+    entries_before = page.locator('#logFeed .entry').count()
+    advance_year(page)
+    st_y = page.evaluate(JS_STATE)
+    check('next year advances age to 9', st_y['age'] == 9, st_y['age'])
+    check('action points refilled (4/4)', st_y['ap'] == 4 and st_y['apMax'] == 4, f"{st_y['ap']}/{st_y['apMax']}")
+
+    # ---- 여러 해 진행: 생애 단계 전환 (초등학생 → 중·고등학생 → 청년기) ----
+    for _ in range(5):  # age 14
+        advance_year(page)
+    st_t = page.evaluate(JS_STATE)
+    check('age 14 reached', st_t['age'] == 14, st_t['age'])
+    entries_t = page.locator('#logFeed .entry').count()
+    check('logs accumulate over years', entries_t > entries_before, f'{entries_before} -> {entries_t}')
+    wait_until(lambda: page.evaluate(JS_STATE)['stage'] == 'teen', timeout=5)
+    check('Phaser stage transitions to teen at 13+', page.evaluate(JS_STATE)['stage'] == 'teen', page.evaluate(JS_STATE)['stage'])
+
+    for _ in range(5):  # age 19
+        advance_year(page)
+    st_y2 = page.evaluate(JS_STATE)
+    check('age 19 reached (성인)', st_y2['age'] == 19, st_y2['age'])
+    wait_until(lambda: page.evaluate(JS_STATE)['stage'] == 'youth', timeout=5)
+    check('Phaser stage transitions to youth at 19+', page.evaluate(JS_STATE)['stage'] == 'youth', page.evaluate(JS_STATE)['stage'])
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-play-youth.png'))
+
+    # ---- 취업 (재산 시트) : 나이 19 이상 ----
+    page.click('#btnBiz')
+    page.wait_for_timeout(300)
+    if page.is_visible('#sheetBackdrop'):
+        page.click('.sheet-close-x')
         page.wait_for_timeout(150)
-    return {'milestones': milestones, 'offers_clicked': offers_clicked, 'seconds': round(time.time() - t0, 1)}
+
+    # ---- Phaser 탭 반응 ----
+    scene_tap = page.evaluate("""() => { const g=window.__phaserGame; const s=g.scene.keys.stage; const before = !!s.char; return {before, x: s.cx, y: (s.band.top + s.band.bottom)/2}; }""")
+    page.mouse.click(195, 380)
+    page.wait_for_timeout(300)
+    check('stage tap reaction spawns ripple/emoji text objects', page.evaluate("() => { const s=window.__phaserGame.scene.keys.stage; return s.children.list.length > 6; }"))
+
+    # ---- 엔딩 화면 ----
+    page.evaluate("() => { window.LifeGame.doDeath(); }")
+    page.wait_for_timeout(1800)
+    check('ending screen visible', page.is_visible('#endingScreen'))
+    end_txt = page.inner_text('#endingScreen')
+    check('ending shows birthplace', '출생' in end_txt, end_txt[:120].replace('\n', ' '))
+    check('ending has restart button', page.locator('.restart-btn').count() == 1)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-ending.png'))
+    page.click('.restart-btn')
+    page.wait_for_timeout(400)
+    check('restart returns to intro', page.is_visible('#introScreen'))
+
+    check('zero page errors (mobile)', len(errors) == 0, errors[:3])
+    check('zero console errors (mobile)', len(console_err) == 0, console_err[:5])
+    check('no 4xx/5xx responses (mobile)', len(bad_resp) == 0, bad_resp[:5])
+    ctx.close()
+
+
+def run_desktop(browser):
+    errors, console_err, bad_resp = [], [], []
+    ctx = browser.new_context(viewport={'width': 1320, 'height': 900}, locale='ko-KR')
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+    page.on('console', lambda m: console_err.append(m.text) if m.type == 'error' else None)
+    page.on('response', lambda r: bad_resp.append(f'{r.status} {r.url}') if r.status >= 400 else None)
+    page.goto(URL, wait_until='load')
+    page.wait_for_timeout(1800)
+
+    box = page.evaluate("() => { const r=document.getElementById('phone').getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(window.innerWidth - r.right)}; }")
+    check('desktop: phone frame is portrait mobile sized', box['w'] <= 430 and box['h'] > box['w'] * 1.5, json.dumps(box))
+    check('desktop: phone frame centered', abs(box['left'] - box['right']) <= 2, f"{box['left']} / {box['right']}")
+    check('desktop: hero art loaded', page.eval_on_selector('.title-bg', 'e => e.naturalWidth > 0'))
+    page.click('#titleScreen'); page.wait_for_timeout(300)
+    page.click('#introScreen .start-btn'); page.wait_for_timeout(600)
+    check('desktop: birth reveal visible', page.is_visible('#birthScreen'))
+    page.click('#btnBirthGo'); page.wait_for_timeout(1500)
+    check('desktop: play header visible', page.is_visible('#header'))
+    wait_until(lambda: page.evaluate(JS_STATE)['hasChar'], timeout=6)
+    check('desktop: Phaser character present', page.evaluate(JS_STATE)['hasChar'])
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-desktop.png'))
+    check('desktop: zero page errors', len(errors) == 0, errors[:3])
+    check('desktop: zero console errors', len(console_err) == 0, console_err[:5])
+    check('desktop: no 4xx/5xx responses', len(bad_resp) == 0, bad_resp[:5])
+    ctx.close()
+
 
 def main():
-    errors, console = [], []
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx = browser.new_context(viewport={'width': 1320, 'height': 900}, locale='ko-KR')
-        page = ctx.new_page()
-        page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
-        page.on('console', lambda m: console.append((m.type, m.text)) if m.type in ('error', 'warning') else None)
-
-        page.goto(URL, wait_until='load')
-        page.wait_for_timeout(1800)
-
-        # ---- HOME ----
-        check('title (ko)', '별빛 연대기' in page.title(), page.title())
-        check('hero visible', page.is_visible('.hero-title'))
-        cnt = page.inner_text('#cnt-today-births')
-        check('today births counter > 0', cnt not in ('0', ''), cnt)
-        bars = page.locator('#birth-chart .bar-row').count()
-        check('birth chart has 12 bars', bars == 12, bars)
-        map_nonblank = page.evaluate("""() => { const c = document.querySelector('#world-map'); const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=4) if (d[i]>10) n++; return n; }""")
-        check('world map canvas has pixels', map_nonblank > 500, map_nonblank)
-        check('origin select populated', page.locator('#origin-select option').count() > 80, page.locator('#origin-select option').count())
-        check('origin defaults to KOR', page.eval_on_selector('#origin-select', 'e => e.value') == 'KOR')
-        page.screenshot(path=os.path.join(OUT, 'lifesimul-01-home-desktop.png'), full_page=False)
-
-        # language toggle
-        page.click('#btn-lang')
-        page.wait_for_timeout(300)
-        check('language toggle -> EN', page.evaluate('document.documentElement.lang') == 'en' and 'Starlight' in page.inner_text('#hero-a'), page.inner_text('#hero-a'))
-        check('chart note EN', 'Top 12' in page.inner_text('.chart-panel .hint'), page.inner_text('.chart-panel .hint'))
-        page.click('#btn-lang')
-        page.wait_for_timeout(300)
-        check('language toggle -> KO', page.evaluate('document.documentElement.lang') == 'ko')
-
-        # sample past/memorial previews empty initially
-        check('home past empty message', page.locator('#home-past-list .empty').count() == 1)
-
-        # setup chips & toggles
-        page.click('#sampling-chips .chip[data-sampling="pop"]')
-        page.wait_for_timeout(150)
-        check('sampling chip switches chart', '인도' in page.inner_text('#birth-chart .bar-row >> nth=0'), page.inner_text('#birth-chart .bar-row >> nth=0').replace('\n', ' '))
-        page.click('#sampling-chips .chip[data-sampling="birth"]')
-        page.click('#era-chips .chip[data-era="random"]')
-        check('era chip active', 'active' in page.get_attribute('#era-chips .chip[data-era="random"]', 'class'))
-        page.click('#era-chips .chip[data-era="present"]')
-        page.click('#pace-chips .chip[data-pace="30"]')
-        page.click('#pace-chips .chip[data-pace="60"]')
-        page.click('#btn-music')
-        page.wait_for_timeout(400)
-        check('music starts via header button', page.evaluate('window.__lifesimul.audio.playing') is True)
-        page.click('#btn-music')
-        page.wait_for_timeout(200)
-        check('music stops via header button', page.evaluate('window.__lifesimul.audio.playing') is False)
-        page.click('label.toggle:has(#opt-safe) .toggle-ui')
-        page.wait_for_timeout(100)
-        check('safe mode toggle off stored', page.evaluate('window.__lifesimul.settings.safeMode') is False)
-        page.click('label.toggle:has(#opt-safe) .toggle-ui')
-        page.wait_for_timeout(100)
-        check('safe mode toggle on stored', page.evaluate('window.__lifesimul.settings.safeMode') is True)
-
-        # ---- BIRTH ----
-        page.click('#btn-start')
-        page.wait_for_timeout(1200)
-        check('birth screen active', page.is_visible('#screen-birth.active') or page.locator('#screen-birth.active').count() == 1)
-        btext = page.inner_text('#birth-card')
-        check('birth card filled', ('태어난 곳' in btext) and ('타고난 별' in btext), btext[:60].replace('\n', ' '))
-        page.screenshot(path=os.path.join(OUT, 'lifesimul-02-birth.png'))
-        page.click('#btn-enter-life')
-        page.wait_for_timeout(500)
-        check('life screen active', page.locator('#screen-life.active').count() == 1)
-        check('life HUD age 0', page.inner_text('#life-age').strip() == '0', page.inner_text('#life-age'))
-        check('4 stat rings', page.locator('.stat-ring').count() == 4)
-        check('4 peers listed', page.locator('.peer-row').count() == 4)
-        check('thread svg drawn', page.locator('#life-thread-svg path').count() >= 4, page.locator('#life-thread-svg path').count())
-
-        # ---- PLAY auto full life ----
-        info = run_playthrough(page, auto=True, max_seconds=150)
-        check('auto playthrough reached summary', page.locator('#screen-summary.active').count() == 1, json.dumps(info, ensure_ascii=False))
-        check('milestones paused & noted (>=4)', info['milestones'] >= 4, info['milestones'])
-        check('summary shows death cause & age', page.locator('.summary-nums b').count() == 3)
-        card_pixels = page.evaluate("""() => { const c = document.querySelector('#lifecard'); const d = c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=400) if (d[i]>10) n++; return n; }""")
-        check('life card canvas drawn', card_pixels > 100, card_pixels)
-        check('comparison panel exists (origin KOR)', page.locator('.compare-panel').count() == 1)
-        page.wait_for_timeout(400)
-        page.screenshot(path=os.path.join(OUT, 'lifesimul-03-summary.png'), full_page=True)
-
-        # timeline & notes
-        check('summary timeline entries', page.locator('.sum-log .log-item').count() > 10, page.locator('.sum-log .log-item').count())
-        # enshrine
-        if page.locator('#sum-enshrine').count():
-            page.click('#sum-enshrine')
-            page.wait_for_timeout(300)
-        check('enshrined flag shown', page.locator('.enshrined-flag').count() == 1)
-        past_n = page.evaluate("() => JSON.parse(localStorage.getItem('lifesimul.v1.past') || '[]').length")
-        check('saved to past lives', past_n == 1, past_n)
-
-        # ---- HOME after life ----
-        page.click('#sum-home')
-        page.wait_for_timeout(400)
-        check('home shows 1 past preview', page.locator('#home-past-list .mini-life').count() == 1)
-        check('home shows 1 memorial preview', page.locator('#home-memorial-list .mini-life').count() == 1)
-
-        # ---- PAST ----
-        page.click('.site-nav button[data-nav="past"]')
-        page.wait_for_timeout(300)
-        check('past list has item', page.locator('#past-list .past-item').count() == 1)
-        page.click('#past-list [data-replay]')
-        page.wait_for_timeout(200)
-        page.click('#ov-replay-go')
-        page.wait_for_timeout(500)
-        check('replay opens summary (review)', page.locator('#screen-summary.active').count() == 1 and page.locator('#sum-back').count() == 1)
-        page.click('#sum-back')
-        page.wait_for_timeout(300)
-        check('back to past', page.locator('#screen-past.active').count() == 1)
-        page.screenshot(path=os.path.join(OUT, 'lifesimul-04-past.png'), full_page=False)
-
-        # ---- MEMORIAL ----
-        page.click('.site-nav button[data-nav="memorial"]')
-        page.wait_for_timeout(300)
-        check('memorial has 1 item', page.locator('.mem-item').count() == 1)
-        check('sample lives shown', page.locator('.sample-item').count() == 6)
-        page.click('.mem-candle-btn')
-        page.wait_for_timeout(200)
-        page.fill('[data-tribute-input]', '별빛처럼 오래 기억할게요')
-        page.click('[data-tribute-send]')
-        page.wait_for_timeout(200)
-        check('tribute saved & shown', '별빛처럼' in page.inner_text('.mem-tributes'))
-        page.screenshot(path=os.path.join(OUT, 'lifesimul-05-memorial.png'), full_page=False)
-
-        # ---- manual choice playthrough (fast) ----
-        page.click('.site-nav button[data-nav="home"]')
-        page.wait_for_timeout(300)
-        page.click('#btn-start')
-        page.wait_for_timeout(700)
-        page.click('#btn-enter-life')
-        page.wait_for_timeout(300)
-        info2 = run_playthrough(page, auto=False, max_seconds=150)
-        check('manual playthrough reached summary', page.locator('#screen-summary.active').count() == 1, json.dumps(info2, ensure_ascii=False))
-        check('manual offers clicked (>0)', info2['offers_clicked'] > 0, info2['offers_clicked'])
-        past_n2 = page.evaluate("() => JSON.parse(localStorage.getItem('lifesimul.v1.past') || '[]').length")
-        check('past lives now 2', past_n2 == 2, past_n2)
-
-        # export json
-        page.click('#sum-home'); page.wait_for_timeout(200)
-        page.click('.site-nav button[data-nav="past"]'); page.wait_for_timeout(300)
-        with page.expect_download() as dl:
-            page.click('#btn-export')
-        download = dl.value
-        check('export json download', download.suggested_filename.endswith('.json'), download.suggested_filename)
-
-        # import the exported file back (should merge without duplicates)
-        page.click('#btn-import')
-        page.wait_for_timeout(200)
-        dpath = download.path()
-        with open(dpath, 'r', encoding='utf-8') as fh:
-            page.fill('#import-text', fh.read())
-        page.click('#imp-go')
-        page.wait_for_timeout(300)
-        check('import keeps 2 records (no dupes)', page.evaluate("() => JSON.parse(localStorage.getItem('lifesimul.v1.past') || '[]').length") == 2)
-
-        # fast start from hero
-        page.click('.site-nav button[data-nav="home"]'); page.wait_for_timeout(200)
-        page.click('#btn-fast-start'); page.wait_for_timeout(700)
-        check('fast start opens birth', page.locator('#screen-birth.active').count() == 1)
-        page.click('#btn-enter-life'); page.wait_for_timeout(500)
-        check('fast start enters life', page.locator('#screen-life.active').count() == 1)
-        # leave the life: nav confirm flow
-        page.click('.site-nav button[data-nav="home"]'); page.wait_for_timeout(200)
-        check('leave-life confirm shown', page.locator('#ov-leave-go').count() == 1)
-        page.click('#ov-leave-stay'); page.wait_for_timeout(200)
-        check('stay keeps life screen', page.locator('#screen-life.active').count() == 1)
-        page.click('.site-nav button[data-nav="home"]'); page.wait_for_timeout(200)
-        page.click('#ov-leave-go'); page.wait_for_timeout(300)
-        check('leave goes home + resume btn', page.locator('#screen-home.active').count() == 1 and page.is_visible('#btn-resume-life'))
-        page.click('#btn-resume-life'); page.wait_for_timeout(300)
-        check('resume returns to life', page.locator('#screen-life.active').count() == 1)
-        page.click('.site-nav button[data-nav="home"]'); page.wait_for_timeout(200)
-        page.click('#ov-leave-go'); page.wait_for_timeout(200)
-
-        # ---- mobile context ----
-        mctx = browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR', is_mobile=True, has_touch=True)
-        mp = mctx.new_page()
-        mp.on('pageerror', lambda e: errors.append('mobile pageerror: ' + str(e)))
-        mp.goto(URL, wait_until='load')
-        mp.wait_for_timeout(1200)
-        ov = mp.evaluate('document.documentElement.scrollWidth - window.innerWidth')
-        check('mobile home no horizontal overflow', ov <= 2, ov)
-        mp.screenshot(path=os.path.join(OUT, 'lifesimul-06-home-mobile.png'))
-        mp.click('#btn-start')
-        mp.wait_for_timeout(800)
-        mp.click('#btn-enter-life')
-        mp.wait_for_timeout(500)
-        mp.evaluate("() => { window.__lifesimul.play.speed = 200; }")
-        mp.wait_for_timeout(1200)
-        ov2 = mp.evaluate('document.documentElement.scrollWidth - window.innerWidth')
-        check('mobile life no horizontal overflow', ov2 <= 2, ov2)
-        mp.screenshot(path=os.path.join(OUT, 'lifesimul-07-life-mobile.png'), full_page=False)
-        mctx.close()
-
-        ctx.close()
+        run_mobile(browser)
+        run_desktop(browser)
         browser.close()
-
-    errs = [c for c in console if c[0] == 'error']
-    check('zero page errors', len(errors) == 0, errors[:3])
-    check('zero console errors', len(errs) == 0, errs[:5])
     failed = [r for r in results if not r[1]]
     print('\n==== SUMMARY: %d/%d passed ====' % (len(results) - len(failed), len(results)))
     if failed:
         for f in failed:
             print('FAILED:', f[0], f[2])
         sys.exit(1)
+
 
 if __name__ == '__main__':
     main()

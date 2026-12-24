@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""인생여권(lifesimul) 라이브 스모크 테스트 — 배포된 URL 을 모바일 세로뷰(390×844)로 확인.
+"""인생여권(lifesimul) 라이브 스모크 테스트 — 배포된 URL 을 모바일 세로뷰(390×844) + iOS Safari 하단바 가용 높이(390×660)로 확인.
 
 사용법: python3 tools/test_live.py https://lifesimul.vercel.app/ [name]
   · 타이틀 → 인트로 → 출생지 공개 → 8살부터 플레이 → 활동/다음 해
@@ -122,6 +122,61 @@ with sync_playwright() as p:
 
     check('zero page/console errors', len(errs) == 0, errs[:4])
     check('no failed/4xx requests', len(failsreq) == 0, failsreq[:4])
+
+    # ================= iOS Safari 하단 플로팅 바 가용 높이 390×660 검증 =================
+    c.close()
+
+    def hit_ok(pg, sel):
+        return pg.evaluate("""(sel) => { const el=document.querySelector(sel); if(!el) return {ok:false, why:'missing'}; const r=el.getBoundingClientRect(); const vw=innerWidth, vh=innerHeight; const rect={t:Math.round(r.top), b:Math.round(r.bottom), h:Math.round(r.height), vh}; if(r.width<=0||r.height<=0) return {ok:false, why:'zero', rect}; if(r.top<-0.5||r.left<-0.5||r.bottom>vh+0.5||r.right>vw+0.5) return {ok:false, why:'outside', rect}; const hit=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); const ok=!!(hit&&(hit===el||el.contains(hit))); return {ok, why: ok?'':'blocked', hit: hit?(hit.id||hit.className||hit.tagName):null, rect}; }""", sel)
+
+    c2 = b.new_context(viewport={'width': 390, 'height': 660}, locale='ko-KR', is_mobile=True, has_touch=True, device_scale_factor=2)
+    pg = c2.new_page()
+    errs2, failsreq2 = [], []
+    pg.on('pageerror', lambda e: errs2.append('pageerror: ' + str(e)))
+    pg.on('console', lambda m: errs2.append('console: ' + m.text) if m.type == 'error' else None)
+    pg.on('requestfailed', lambda r: failsreq2.append(r.url + ' :: ' + str(r.failure)))
+    pg.on('response', lambda r: failsreq2.append(f'{r.status} {r.url}') if r.status >= 400 else None)
+
+    pg.goto(url, wait_until='load')
+    pg.wait_for_timeout(2600)
+    check('short660 title visible', pg.is_visible('#titleScreen'))
+    check('short660 dynamic viewport (phone fills 100dvh, no root scroll)', pg.evaluate('() => document.scrollingElement.scrollHeight - window.innerHeight <= 1 && Math.abs(document.getElementById("phone").getBoundingClientRect().bottom - window.innerHeight) <= 1'))
+    pg.click('#titleScreen')
+    pg.wait_for_timeout(400)
+    check('short660 intro screen', pg.is_visible('#introScreen'))
+    h = hit_ok(pg, '#introScreen .start-btn')
+    check('short660 intro start button fully visible & clickable', h['ok'], h)
+    pg.fill('#nameInput', '김지호')
+    pg.click('#introScreen .start-btn')
+    pg.wait_for_timeout(800)
+    check('short660 birth reveal screen', pg.is_visible('#birthScreen'))
+    h = hit_ok(pg, '#btnBirthGo')
+    check('short660 birth reveal start button fully visible & clickable', h['ok'], h)
+    pg.screenshot(path=os.path.join(OUT, 'lifesimul-safari-660-birth.png'))
+    pg.click('#btnBirthGo')
+    pg.wait_for_timeout(1800)
+    check('short660 header visible', pg.is_visible('#header'))
+    for sel, label in [('#btnActivity', '활동'), ('#btnHealth', '건강'), ('#btnLove', '관계'), ('#btnBiz', '재산'), ('button.next-year-btn', '다음 해로 넘어가기')]:
+        h = hit_ok(pg, sel)
+        check(f'short660 {label} button fully visible & clickable', h['ok'], h)
+    geo = pg.evaluate("""() => { const q=s=>{const r=document.querySelector(s).getBoundingClientRect(); return {t:Math.round(r.top), b:Math.round(r.bottom), h:Math.round(r.height)};}; return {vh: innerHeight, dock: q('#actionDock'), next: q('.next-year-btn'), stage: q('#stageWindow'), log: q('#logFeed')}; }""")
+    check('short660 action dock ends inside viewport with bottom margin', geo['dock']['b'] <= geo['vh'] and geo['next']['b'] <= geo['vh'] - 8, geo)
+    check('short660 log feed starts right under Phaser stage', abs(geo['log']['t'] - geo['stage']['b']) <= 2, geo)
+    check('short660 Phaser 2D character sprite', wait_until(lambda: pg.evaluate("() => { const s=window.__phaserGame && window.__phaserGame.scene && window.__phaserGame.scene.keys.stage; return !!(s && s.char && s.char.texture && /^char-[mf]-/.test(s.char.texture.key)); }"), timeout=7))
+    tex = pg.evaluate("""() => { const s=window.__phaserGame.scene.keys.stage, tx=s.textures; const keys=[]; for (const sx of ['m','f']) for (const st of ['child','teen','youth','adult','mid','elder']) keys.push('char-'+sx+'-'+st); const img=s.char.texture.getSourceImage(); return {exists: keys.filter(k=>tx.exists(k)).length, total: keys.length, key: s.char.texture.key, srcW: img.width, srcH: img.height, dispH: Math.round(s.char.displayHeight)}; }""")
+    check('short660 12 Higgsfield 2D character textures loaded', tex['exists'] == 12 and tex['total'] == 12 and tex['srcW'] >= 120 and tex['srcH'] >= 380, tex)
+    av = pg.evaluate("() => { const i=document.querySelector('#avatar img.avatar-face'); return i ? {src: i.getAttribute('src'), w: i.naturalWidth} : null; }")
+    check('short660 header avatar uses matching face illustration', bool(av) and ('face-m-child.webp' in av['src'] or 'face-f-child.webp' in av['src']) and av['w'] > 0, av)
+    wait_until(lambda: pg.evaluate("() => document.querySelectorAll('#achToastWrap .ach-toast').length === 0"), timeout=25, step=0.4)
+    pg.wait_for_timeout(350)
+    pg.screenshot(path=os.path.join(OUT, 'lifesimul-safari-viewport-fixed.png'))
+    age0s = pg.evaluate("() => window.LifeGame.S.age")
+    pg.click('button.next-year-btn')
+    pg.wait_for_timeout(700)
+    check('short660 next year advances age', pg.evaluate("() => window.LifeGame.S.age") == age0s + 1, f'{age0s} -> {pg.evaluate("() => window.LifeGame.S.age")}')
+    check('short660 zero page/console errors', len(errs2) == 0, errs2[:4])
+    check('short660 no failed/4xx requests', len(failsreq2) == 0, failsreq2[:4])
+    c2.close()
     b.close()
 
 print('RESULT', url, 'PASS' if not fails else 'FAIL ' + str(fails))

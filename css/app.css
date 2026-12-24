@@ -12,7 +12,7 @@
     --card:#FFFCF4;
   }
   *{box-sizing:border-box;}
-  html{ touch-action:manipulation; }
+  html{ touch-action:manipulation; height:100%; }
   html,body{margin:0;padding:0;height:100%;}
   body{
     touch-action:manipulation;
@@ -26,13 +26,17 @@
     display:flex;
     align-items:center;
     justify-content:center;
-    min-height:100vh;
+    /* iOS Safari: 100dvh = 실제 보이는 높이(하단 플로팅 주소창 제외). 100vh 는 구형 폴백 */
+    height:100vh;
+    height:100dvh;
+    min-height:0;
     overflow:hidden;
   }
   .phone{
     width:100%;
     max-width:430px;
     height:100vh;
+    height:100dvh;
     max-height:900px;
     background:var(--paper);
     border-radius:0;
@@ -44,7 +48,7 @@
     border:1px solid #00000022;
   }
   @media (min-width:431px){
-    .phone{border-radius:14px; height:min(900px,94vh); border:3px solid #2b2118; box-shadow:0 14px 0 #00000030, 0 20px 60px #00000066;}
+    .phone{border-radius:14px; height:min(900px,94vh); height:min(900px,94dvh); border:3px solid #2b2118; box-shadow:0 14px 0 #00000030, 0 20px 60px #00000066;}
   }
   /* shared chunky "game-cabinet" button look */
   .pxbtn{
@@ -111,7 +115,13 @@
     position:relative;
     overflow:hidden;
   }
-  .avatar-circle::after{
+  .avatar-face{
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 30%;
+    display:block; pointer-events:none;
+  }
+  .avatar-emoji{ position:relative; z-index:0; }
+  .avatar-circle .avatar-face{ z-index:1; }
+  .avatar-circle::after{z-index:2;
     content:"";
     position:absolute; top:0; left:-60%; width:40%; height:100%;
     background:linear-gradient(115deg, transparent, #ffffffaa, transparent);
@@ -332,7 +342,8 @@
     flex-shrink:0;
     background:var(--paper-dark);
     border-top:2px solid var(--line);
-    padding:10px 12px 12px;
+    /* iOS Safari 하단 홈 인디케이터 + 플로팅 주소창 영역: safe-area + 여유 버퍼 */
+    padding:10px 12px calc(12px + env(safe-area-inset-bottom, 0px) + 10px);
   }
   .action-grid{
     display:grid;
@@ -391,8 +402,9 @@
   }
   @keyframes slideUp{from{transform:translateY(100%);} to{transform:translateY(0);}}
   #sheetContent{
-    padding:16px 16px 20px;
+    padding:16px 16px calc(20px + env(safe-area-inset-bottom, 0px) + 8px);
     overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
     flex:1;
     min-height:0;
   }
@@ -470,7 +482,7 @@
     position:absolute; inset:0;
     background:linear-gradient(to bottom, rgba(0,0,0,0) 45%, rgba(20,14,8,0.55) 75%, rgba(20,14,8,0.88) 100%);
     display:flex; flex-direction:column; justify-content:flex-end; align-items:center;
-    padding:0 24px 40px;
+    padding:0 24px calc(40px + env(safe-area-inset-bottom, 0px));
   }
   .title-logo{
     font-family:'Galmuri11','Do Hyeon',sans-serif; font-size:30px; color:#fff;
@@ -492,7 +504,10 @@
   .full-screen{
     position:absolute; inset:0; background:var(--paper);
     display:flex; flex-direction:column; z-index:30;
-    padding:26px 22px; overflow-y:auto;
+    padding:26px 22px calc(26px + env(safe-area-inset-bottom, 0px) + 12px);
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
   }
   .full-screen.hide{display:none;}
   .intro-emoji{font-size:52px; text-align:center; margin-bottom:6px;}
@@ -652,6 +667,70 @@
 @media (max-width: 380px){
   .title-logo{ font-size:26px; }
   .passport-title{ font-size:10.5px; letter-spacing:2px; }
+}
+
+/* ============================================================
+   짧은 뷰포트(iOS Safari 주소창·하단 플로팅 바가 떠 있는 660~760px 높이)
+   헤더·무대·로그·하단 도크를 압축해 4개 행동 버튼과 '다음 해로 넘어가기'가
+   한 화면 안에 온전히 들어오게 한다.
+   ============================================================ */
+@media (max-height: 760px){
+  .passport-header{ padding:8px 12px 7px; border-bottom-width:2px; }
+  .passport-title{ font-size:10.5px; letter-spacing:2px; margin-bottom:4px; padding:0 64px; }
+  .ach-trophy-btn, .sound-toggle-btn{ top:6px; width:26px; height:26px; font-size:13px; }
+  .ach-trophy-btn{ right:8px; }
+  .sound-toggle-btn{ right:40px; }
+  .passport-main{ gap:9px; }
+  .avatar-circle{ width:42px; height:42px; font-size:21px; border-width:2px; box-shadow:0 2px 0 #00000040, inset 0 0 0 2px var(--mustard); }
+  .id-name{ font-size:16px; }
+  .id-sub{ font-size:11px; margin-top:0; }
+  .id-birth{ font-size:10px; }
+  .age-badge{ font-size:13px; padding:4px 8px; box-shadow:0 2px 0 #2b2118; }
+  .stat-row{ margin-top:7px; gap:5px; }
+  .stat-chip{ padding:3px 3px 4px; }
+  .stat-chip .lbl{ font-size:9.5px; }
+  .stat-bar-bg{ height:6px; margin-top:3px; }
+  .money-line{ margin-top:6px; font-size:14.5px; }
+  .net-worth-line{ font-size:10.5px; margin-top:1px; }
+  .ap-row{ margin-top:6px; padding:4px 8px; font-size:11px; }
+  .stage-window{ flex:0 1 27%; min-height:110px; max-height:40%; }
+  .stage-hint{ font-size:9.5px; bottom:5px; padding:3px 7px; }
+  .log-feed{ min-height:76px; padding:9px 11px 8px; }
+  .entry{ padding:8px 10px; margin-bottom:7px; }
+  .entry .txt{ font-size:13px; line-height:1.42; }
+  .action-dock{ padding:7px 10px calc(8px + env(safe-area-inset-bottom, 0px) + 10px); }
+  .action-grid{ gap:6px; margin-bottom:6px; }
+  .act-btn{ padding:5px 2px; font-size:11px; border-radius:8px; box-shadow:0 2px 0 #2b2118; }
+  .act-btn .ico{ font-size:17px; margin-bottom:0; }
+  .next-year-btn{ padding:10px 12px; font-size:15px; border-radius:9px; box-shadow:0 3px 0 #2b2118; }
+  /* 인트로·출생 공개·엔딩 : 짧은 화면에서 여백·지도 높이 압축 */
+  .full-screen{ padding:14px 16px calc(14px + env(safe-area-inset-bottom, 0px) + 10px); }
+  .intro-head{ margin-bottom:6px; }
+  .intro-cover{ width:96px; height:60px; }
+  .intro-head .intro-title{ font-size:21px; }
+  .intro-sub{ font-size:12px; margin-bottom:8px; }
+  .field-label{ font-size:12px; margin:9px 0 4px; }
+  .name-input{ padding:9px 12px; font-size:14px; }
+  .gender-btn{ padding:9px 8px; font-size:13px; }
+  .birth-preview{ margin-top:6px; padding:6px 9px; font-size:11.5px; }
+  .start-btn{ padding:12px; font-size:15px; }
+  .birth-kicker{ font-size:12px; margin-bottom:5px; }
+  .birth-card{ padding:12px 12px 10px; }
+  .birth-flag{ font-size:42px; }
+  .birth-country{ font-size:21px; margin:3px 0 1px; }
+  .birth-city{ font-size:13px; }
+  .birth-map{ margin:8px 0 6px; }
+  .birth-note{ font-size:11px; margin:0 0 6px; }
+  .bf-row{ font-size:12.5px; padding:6px 9px; }
+  .bf-desc{ font-size:11px; margin:3px 2px 7px; }
+  .bf-grid div{ padding:5px 3px; }
+  .bf-grid b{ font-size:11.5px; }
+  .birth-hint-line{ font-size:10.5px; margin:7px 4px 7px; }
+}
+@media (max-height: 620px){
+  .stage-window{ flex:0 1 22%; min-height:96px; }
+  .log-feed{ min-height:60px; }
+  .passport-title{ display:none; }
 }
 
 /* log illustration cards: hidden in the log feed — the Phaser canvas above is the single stage

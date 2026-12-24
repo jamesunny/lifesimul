@@ -206,6 +206,25 @@ function ageEmoji(age, gender){
   if(age<65) return gender==='남'?'👨':'👩';
   return gender==='남'?'👴':'👵';
 }
+function avatarStageKey(age){
+  if(age<13) return 'child';
+  if(age<19) return 'teen';
+  if(age<30) return 'youth';
+  if(age<50) return 'adult';
+  if(age<65) return 'mid';
+  return 'elder';
+}
+function renderAvatar(age, gender){
+  const el = document.getElementById('avatar');
+  if(!el) return;
+  const key = (gender==='여'?'f':'m') + '-' + avatarStageKey(age);
+  const emoji = ageEmoji(age, gender);
+  if(el.dataset && el.dataset.faceKey === key){ return; }
+  if(el.dataset) el.dataset.faceKey = key;
+  const face = 'assets/art/face-' + key + '.webp';
+  el.innerHTML = '<span class="avatar-emoji">' + emoji + '</span>' +
+    '<img class="avatar-face" src="' + face + '" alt="" decoding="async" onerror="this.remove()">';
+}
 function stageLabel(age){
   if(age<1) return '영아기';
   if(age<7) return '유아기';
@@ -409,7 +428,7 @@ function render(){
   const headerEl = document.getElementById('header');
   headerEl.classList.remove('stage-child','stage-youth','stage-adult','stage-elder');
   headerEl.classList.add(S.age<13?'stage-child':S.age<25?'stage-youth':S.age<60?'stage-adult':'stage-elder');
-  document.getElementById('avatar').textContent = ageEmoji(S.age, S.gender);
+  renderAvatar(S.age, S.gender);
   document.getElementById('nameLabel').textContent = S.name;
   let subtext = stageLabel(S.age);
   if(S.job) subtext += ' · ' + S.job.title;

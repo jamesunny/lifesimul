@@ -51,6 +51,10 @@
 
     preload() {
       for (const s of STAGES) this.load.image('bg-' + s.key, 'assets/art/stage-' + s.key + '.webp');
+      // Higgsfield(Nano Banana) 2D 일러스트 캐릭터 — 성별 × 생애 6단계 (투명 WebP)
+      for (const sx of ['m', 'f']) {
+        for (const s of STAGES) this.load.image('char-' + sx + '-' + s.key, 'assets/art/char-' + sx + '-' + s.key + '.webp');
+      }
     }
 
     create() {
@@ -179,8 +183,8 @@
       this.feetY = b.bottom - 4;
       if (this.shadow) {
         this.shadow.setPosition(this.cx, this.feetY - 2);
-        const sw = Math.max(46, Math.min(100, b.height * 0.22));
-        this.shadow.setSize(sw, sw * 0.26);
+        const sw = Math.max(46, Math.min(110, b.height * 0.26));
+        this.shadow.setSize(sw, sw * 0.24);
       }
       if (this.char) this.fitChar();
     }
@@ -188,8 +192,8 @@
     fitChar() {
       if (!this.char) return;
       const b = this.band;
-      const targetH = Math.max(84, Math.min(168, b.height * 0.47));
-      const th = this.char.height || 192;
+      const targetH = Math.max(110, Math.min(210, b.height * 0.68));
+      const th = this.char.height || 420;
       const s = targetH / th;
       this.char.setScale(s);
       this.char.setPosition(this.cx, this.feetY);

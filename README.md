@@ -23,7 +23,8 @@
 - **재산** — 취업/퇴사, 창업, 부동산(매매·임대), 자동차, 주식, 수집품
 - **다음 해로 넘어가기** — 부동산 시세·임대수익·차량 감가/유지비·재산세·자동차세·주식 변동·사업 수익·질병 진행·랜덤 이벤트·스토리 체인
 - **업적 70+종**, 엔딩 등급, 인생 점수, 기기 내 최고 기록(localStorage)
-- **Phaser 3 장면** — 생애 단계(초등학생 → 중·고등학생 → 청년기 → 성인기 → 중년기 → 노년기)별 배경 일러스트, 픽셀 캐릭터, 파티클, 탭 반응, 능력치 변화 플로팅 텍스트, 단계 전환 배너·스탬프 연출
+- **Phaser 3 장면** — 생애 단계(초등학생 → 중·고등학생 → 청년기 → 성인기 → 중년기 → 노년기)별 배경 일러스트, **Higgsfield 2D 일러스트 캐릭터(남/여 × 6단계 = 12종)**, 파티클, 탭 반응, 능력치 변화 플로팅 텍스트, 단계 전환 배너·스탬프 연출
+- **모바일 안전 레이아웃** — `height:100dvh`(+`100vh` 폴백)와 `env(safe-area-inset-bottom)`로 iOS Safari 하단 플로팅 주소창·홈 인디케이터에 '다음 해로 넘어가기' 버튼이 가리지 않음. 짧은 뷰포트(≤760px)에서는 헤더·무대·로그·하단 도크를 압축해 4개 행동 버튼과 다음 해 버튼이 한 화면에 들어옴
 
 ## 출생지 데이터
 
@@ -53,9 +54,11 @@ UNICEF, World Happiness Report 2024 (2023–24년 어림값). 세계 지도는 N
 | `stage-mid.webp` | 중년기 배경 | 720×960 |
 | `stage-elder.webp` | 노년기 배경 | 720×960 |
 | `og.webp` | OG/공유 카드 이미지 | 1200×630 |
+| `char-{m,f}-{child,teen,youth,adult,mid,elder}.webp` | 무대 위 2D 캐릭터 (성별 × 생애 6단계, 투명 WebP) | 높이 420 |
+| `face-{m,f}-{child,teen,youth,adult,mid,elder}.webp` | 여권 헤더 프로필 아이콘 (같은 캐릭터 얼굴 크롭) | 200×200 |
 
 - 히어로는 `<link rel="preload" as="image" fetchpriority="high">`, 나머지 DOM 이미지는 `loading="lazy" decoding="async"` + 고정 `width/height`(CLS 0).
-- 생애 단계 배경은 Phaser 텍스처로 로드되고, 캐릭터는 SVG 를 런타임 텍스처로 만들어 해상도 손실이 없습니다.
+- 생애 단계 배경과 12종 캐릭터는 Phaser 텍스처로 로드됩니다. 캐릭터는 흰 배경 원본에서 배경을 제거한 투명 WebP(약 17~20KB)이고, 나이가 단계 경계(13·19·30·50·65세)를 넘으면 scene.js 가 해당 단계 캐릭터로 교체합니다. 헤더 아바타도 같은 캐릭터의 얼굴 크롭(face-*.webp)으로 바뀝니다. 텍스처 로드 실패 시에만 기존 SVG 픽셀 캐릭터로 폴백합니다.
 
 ## 기술 스택
 
@@ -75,8 +78,8 @@ js/game.js            # 인생 시뮬레이션 엔진 + DOM HUD (원본 인생�
 js/scene.js           # Phaser 3 장면(배경·캐릭터·파티클·탭 반응·단계 전환)
 vendor/phaser.min.js  # Phaser 3.90.0 (Arcade Physics min)
 assets/art/*.webp     # Higgsfield 일러스트 (WebP)
-tools/test_flow.py    # 로컬 E2E (Playwright, 모바일 390×844 + 데스크톱 1320×900)
-tools/test_live.py    # 라이브 스모크 (Playwright, 모바일 390×844)
+tools/test_flow.py    # 로컬 E2E (Playwright, 모바일 390×844 + Safari 가용 높이 390×660 + 데스크톱 1320×900)
+tools/test_live.py    # 라이브 스모크 (Playwright, 모바일 390×844 + 390×660)
 ```
 
 ## 로컬 실행

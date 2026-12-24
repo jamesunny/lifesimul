@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""인생여권(lifesimul) 로컬 E2E 검증 — Playwright (모바일 세로뷰 390×844 + 데스크톱 1320×900).
+"""인생여권(lifesimul) 로컬 E2E 검증 — Playwright (모바일 세로뷰 390×844 + iOS Safari 하단바 가용 높이 390×660 + 데스크톱 1320×900).
 
 검증 범위
   · 타이틀 → 인트로 → 출생지 결정(출생 통계/직접 선택) → 출생 공개 → 8살부터 플레이
@@ -68,6 +68,25 @@ JS_STATE = """() => {
     bgLoaded: scene ? Object.keys(scene.bgs || {}).length : 0,
   };
 }"""
+
+
+JS_HIT = """(sel) => {
+  const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
+  if (!el) return { ok: false, why: 'missing' };
+  const r = el.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const rect = { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right), h: Math.round(r.height), vh };
+  if (r.width <= 0 || r.height <= 0) return { ok: false, why: 'zero-size', rect };
+  if (r.top < -0.5 || r.left < -0.5 || r.bottom > vh + 0.5 || r.right > vw + 0.5) return { ok: false, why: 'outside-viewport', rect };
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const hit = document.elementFromPoint(x, y);
+  const ok = !!(hit && (hit === el || el.contains(hit)));
+  return { ok, why: ok ? '' : 'blocked', hit: hit ? (hit.id || hit.className || hit.tagName) : null, rect };
+}"""
+
+
+def hit_ok(page, sel):
+    return page.evaluate(JS_HIT, sel)
 
 
 def wait_until(fn, timeout=8.0, step=0.15):
@@ -274,6 +293,99 @@ def run_mobile(browser):
     ctx.close()
 
 
+def run_mobile_safari_short(browser):
+    """iOS Safari 주소창·하단 플로팅 바가 떠 있는 실제 가용 높이 390×660 검증.
+    헤더·무대·로그·하단 도크가 한 화면에 들어오고, 행동 4버튼·'다음 해로 넘어가기'·
+    인트로/출생 공개 시작 버튼이 뷰포트 밖이나 하단에 잘리지 않고 눌리는지 확인한다."""
+    errors, console_err, bad_resp = [], [], []
+    ctx = browser.new_context(viewport={'width': 390, 'height': 660}, locale='ko-KR', is_mobile=True, has_touch=True, device_scale_factor=2)
+    page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+    page.on('console', lambda m: console_err.append(m.text) if m.type == 'error' else None)
+    page.on('response', lambda r: bad_resp.append(f'{r.status} {r.url}') if r.status >= 400 else None)
+
+    page.goto(URL, wait_until='load')
+    page.wait_for_timeout(1800)
+    check('short660: title screen visible', page.is_visible('#titleScreen'))
+    check('short660: page uses the dynamic viewport (no root scroll)', page.evaluate('() => document.scrollingElement.scrollHeight - window.innerHeight <= 1 && Math.abs(document.getElementById("phone").getBoundingClientRect().bottom - window.innerHeight) <= 1'), page.evaluate('() => ({sh: document.scrollingElement.scrollHeight, ih: window.innerHeight, pb: Math.round(document.getElementById("phone").getBoundingClientRect().bottom)})'))
+
+    # ---- 인트로 ----
+    page.click('#titleScreen')
+    page.wait_for_timeout(400)
+    check('short660: intro screen visible', page.is_visible('#introScreen'))
+    h = hit_ok(page, '#introScreen .start-btn')
+    check('short660: intro start button fully visible & clickable', h['ok'], h)
+    page.fill('#nameInput', '박여권')
+    page.click('#genderF')
+    page.click('#introScreen .start-btn')
+    page.wait_for_timeout(700)
+    check('short660: birth reveal screen visible', page.is_visible('#birthScreen'))
+    h = hit_ok(page, '#btnBirthGo')
+    check('short660: birth reveal start button fully visible & clickable', h['ok'], h)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-safari-660-birth.png'))
+    page.click('#btnBirthGo')
+    page.wait_for_timeout(1800)
+
+    # ---- 플레이 화면 : 하단 도크 ----
+    check('short660: play header visible', page.is_visible('#header'))
+    for sel, label in [('#btnActivity', '활동'), ('#btnHealth', '건강'), ('#btnLove', '관계'), ('#btnBiz', '재산'), ('button.next-year-btn', '다음 해로 넘어가기')]:
+        h = hit_ok(page, sel)
+        check(f'short660: {label} button fully visible & clickable', h['ok'], h)
+    geo = page.evaluate("""() => { const q=s=>{const r=document.querySelector(s).getBoundingClientRect(); return {t:Math.round(r.top), b:Math.round(r.bottom), h:Math.round(r.height)};}; return {vh: innerHeight, dock: q('#actionDock'), next: q('.next-year-btn'), stage: q('#stageWindow'), log: q('#logFeed'), header: q('#header')}; }""")
+    check('short660: action dock ends inside viewport with bottom margin', geo['dock']['b'] <= geo['vh'] and geo['next']['b'] <= geo['vh'] - 8, geo)
+    check('short660: log feed starts right under Phaser stage', abs(geo['log']['t'] - geo['stage']['b']) <= 2, geo)
+    check('short660: stage band and log feed both keep visible height', geo['stage']['h'] >= 100 and geo['log']['h'] >= 60, geo)
+
+    # ---- Higgsfield 2D 일러스트 캐릭터 ----
+    wait_until(lambda: page.evaluate("() => { const s=window.__phaserGame && window.__phaserGame.scene && window.__phaserGame.scene.keys.stage; return !!(s && s.char); }"), timeout=8)
+    ch = page.evaluate("""() => { const g=window.__phaserGame, s=g.scene.keys.stage, tx=s.textures; const keys=[]; for (const sx of ['m','f']) for (const st of ['child','teen','youth','adult','mid','elder']) keys.push('char-'+sx+'-'+st); const ex=keys.filter(k=>tx.exists(k)); const img=s.char && s.char.texture ? s.char.texture.getSourceImage() : null; return {exists: ex.length, total: keys.length, key: s.char && s.char.texture ? s.char.texture.key : null, src: img && img.src ? img.src.slice(0, 40) : '', srcW: img ? img.width : 0, srcH: img ? img.height : 0, dispH: s.char ? Math.round(s.char.displayHeight) : 0}; }""")
+    check('short660: 12 Higgsfield 2D character textures loaded (m/f × 6 stages)', ch['exists'] == 12, ch)
+    check('short660: staged character uses the 2D illustration texture (not pixel SVG)', ch['key'] == 'char-f-child' and not str(ch['src']).startswith('data:') and ch['srcW'] >= 120 and ch['srcH'] >= 380, ch)
+    check('short660: character fits inside stage band', 90 <= ch['dispH'] <= geo['stage']['h'], ch)
+    av = page.evaluate("() => { const i=document.querySelector('#avatar img.avatar-face'); return i ? {src: i.getAttribute('src'), w: i.naturalWidth} : null; }")
+    check('short660: header avatar uses matching face illustration', bool(av) and av['src'].endswith('face-f-child.webp') and av['w'] > 0, av)
+
+    # 업적 토스트가 사라진 뒤 플레이 화면 스크린샷 저장 (390×660 Safari 가용 높이)
+    wait_until(lambda: page.evaluate("() => document.querySelectorAll('#achToastWrap .ach-toast').length === 0"), timeout=25, step=0.4)
+    page.wait_for_timeout(350)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-safari-viewport-fixed.png'))
+
+    # ---- 바텀시트 : 옵션·닫기 버튼이 뷰포트 안에 눌리는지 ----
+    page.click('#btnActivity')
+    page.wait_for_timeout(400)
+    check('short660: activity sheet opens', page.is_visible('#sheetBackdrop'))
+    sh = page.evaluate("""() => { const s=document.getElementById('sheetBody').getBoundingClientRect(); const x=document.getElementById('sheetCloseX').getBoundingClientRect(); const o=document.querySelector('.sheet-option'); const or=o?o.getBoundingClientRect():null; const c=document.getElementById('sheetContent'); return {vh: innerHeight, sheetTop: Math.round(s.top), sheetBottom: Math.round(s.bottom), closeBottom: Math.round(x.bottom), firstOptBottom: or?Math.round(or.bottom):null, canScroll: c.scrollHeight > c.clientHeight + 1}; }""")
+    check('short660: sheet sits above the viewport bottom (not under Safari bar)', sh['sheetBottom'] <= sh['vh'], sh)
+    check('short660: sheet close button reachable', sh['closeBottom'] <= sh['vh'], sh)
+    if sh['canScroll']:
+        page.evaluate("() => { const c=document.getElementById('sheetContent'); c.scrollTop = c.scrollHeight; }")
+        page.wait_for_timeout(150)
+        last = page.evaluate("() => { const opts=document.querySelectorAll('.sheet-option'); const o=opts[opts.length-1]; const r=o.getBoundingClientRect(); const hit=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return {b: Math.round(r.bottom), vh: innerHeight, ok: !!(hit && (hit===o || o.contains(hit)))}; }")
+        check('short660: last sheet option scrolls into view & is clickable', last['ok'] and last['b'] <= last['vh'], last)
+        page.evaluate("() => { const c=document.getElementById('sheetContent'); c.scrollTop = 0; }")
+        page.wait_for_timeout(150)
+    smart0 = page.evaluate("() => window.LifeGame.S.stats.smart")
+    page.locator('.sheet-option').first.click()
+    page.wait_for_timeout(450)
+    check('short660: sheet option consumes AP', page.inner_text('#apCount').strip() == '3/4' and page.evaluate("() => window.LifeGame.S.stats.smart") > smart0, page.inner_text('#apCount'))
+
+    # ---- 다음 해로 넘어가기 → 성장하며 2D 캐릭터 교체 ----
+    age0 = page.evaluate("() => window.LifeGame.S.age")
+    advance_year(page)
+    check('short660: next year button actually advances age', page.evaluate("() => window.LifeGame.S.age") == age0 + 1, page.evaluate("() => window.LifeGame.S.age"))
+    for _ in range(5):
+        advance_year(page)
+    st14 = page.evaluate("() => { const s=window.__phaserGame.scene.keys.stage; return {age: window.LifeGame.S.age, key: s.char && s.char.texture ? s.char.texture.key : null, stage: s.stageKey}; }")
+    check('short660: character swaps to teen 2D illustration at 13+', st14['age'] == 14 and st14['stage'] == 'teen' and st14['key'] == 'char-f-teen', st14)
+    h = hit_ok(page, 'button.next-year-btn')
+    check('short660: next year button still fully visible after stage change', h['ok'], h)
+
+    check('short660: zero page errors', len(errors) == 0, errors[:3])
+    check('short660: zero console errors', len(console_err) == 0, console_err[:5])
+    check('short660: no 4xx/5xx responses', len(bad_resp) == 0, bad_resp[:5])
+    ctx.close()
+
+
 def run_desktop(browser):
     errors, console_err, bad_resp = [], [], []
     ctx = browser.new_context(viewport={'width': 1320, 'height': 900}, locale='ko-KR')
@@ -306,6 +418,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         run_mobile(browser)
+        run_mobile_safari_short(browser)
         run_desktop(browser)
         browser.close()
     failed = [r for r in results if not r[1]]

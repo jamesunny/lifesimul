@@ -654,6 +654,8 @@
   .passport-title{ font-size:10.5px; letter-spacing:2px; }
 }
 
-/* log illustration cards: smaller in the portrait layout (the Phaser stage already shows the scene) */
+/* log illustration cards: hidden in the log feed — the Phaser canvas above is the single stage
+   (old DOM room/character illustrations duplicated it and showed up clipped under the canvas) */
+.log-feed .illus-card{ display:none; }
 .illus-card.log{ height:132px; margin-bottom:8px; }
 .illus-card.log .illus-emoji{ width:30px; height:30px; font-size:16px; top:6px; right:6px; border-width:1.5px; }

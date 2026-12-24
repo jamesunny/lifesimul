@@ -10,6 +10,7 @@
 import http.server
 import json
 import os
+import shutil
 import socketserver
 import sys
 import threading
@@ -129,11 +130,11 @@ def run_mobile(browser):
     check('birth picker defaults to random statistics', 'selected' in page.get_attribute('#birthRandom', 'class'))
     check('birth preview (random) mentions 출생', '출생' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:50])
 
-    # 직접 고르기 → 국가 선택
+    # 직접 고르기 → 국가 선택 (국가 select 와 출생 공개 제목의 id 충돌 확인용: select 는 #birthCountrySelect)
     page.click('#birthChoose')
     page.wait_for_timeout(150)
-    check('choose mode reveals country select', page.is_visible('#birthCountry'))
-    page.select_option('#birthCountry', 'KOR')
+    check('choose mode reveals country select', page.is_visible('#birthCountrySelect'))
+    page.select_option('#birthCountrySelect', 'KOR')
     page.wait_for_timeout(150)
     check('choose preview shows 대한민국', '대한민국' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-intro.png'))
@@ -145,21 +146,26 @@ def run_mobile(browser):
     page.click('.talent-btn[data-t="학업"]')
     check('talent study selected', 'selected' in page.get_attribute('.talent-btn[data-t="학업"]', 'class'))
 
-    # 출생 통계로 뽑기로 전환 후 시작
-    page.click('#birthRandom')
+    # 외국 출생 검증: 직접 고르기로 이집트 선택 후 시작 → 출생 공개 화면 제목이 '이집트'여야 한다
+    page.select_option('#birthCountrySelect', 'EGY')
     page.wait_for_timeout(150)
+    check('choose preview shows 이집트', '이집트' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
     page.click('#introScreen .start-btn')
     page.wait_for_timeout(700)
     check('birth reveal screen visible', page.is_visible('#birthScreen'))
     country = page.inner_text('#birthCountry').strip()
     city = page.inner_text('#birthCity').strip()
-    check('birth reveal shows a country', len(country) > 0, country)
+    check('birth reveal heading is the chosen country (이집트)', country == '이집트', country)
+    check('birth reveal heading is not default 대한민국', country != '대한민국', country)
+    check('birth reveal flag matches country (🇪🇬)', page.inner_text('#birthFlag').strip() == '🇪🇬', page.inner_text('#birthFlag').strip())
+    check('birth reveal city is Egyptian (카이로/알렉산드리아/기자/룩소르)', any(x in city for x in ('카이로', '알렉산드리아', '기자', '룩소르')), city)
     check('birth reveal shows a city / urban flag', len(city) > 1, city)
     facts = page.inner_text('#birthFacts')
     check('birth facts show 가정 형편 + 기대수명', ('가정 형편' in facts) and ('기대수명' in facts), facts.replace('\n', ' ')[:80])
     map_px = page.evaluate("() => { const c=document.getElementById('birthMap'); const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=40) if (d[i]>10) n++; return n; }")
     check('birth world map canvas drawn', map_px > 500, map_px)
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-birth.png'))
+    shutil.copyfile(os.path.join(OUT, 'lifesimul-passport-birth.png'), os.path.join(OUT, 'lifesimul-passport-birth-fixed.png'))
 
     # ---- 인생 시작 ----
     page.click('#btnBirthGo')
@@ -186,9 +192,19 @@ def run_mobile(browser):
     check('pixel character sprite loaded in Phaser', st['hasChar'] is True)
     check('stage background textures loaded (>=6)', st['bgLoaded'] >= 6, st['bgLoaded'])
 
+    # 중복 방/캐릭터 일러스트 제거 — 로그 피드에 옛 DOM 일러스트가 남지 않아야 한다
+    check('log feed has no legacy illus-card (room illustration)', page.locator('#logFeed .illus-card').count() == 0, page.locator('#logFeed .illus-card').count())
+    check('no visible illus-card in log feed', page.evaluate("() => Array.from(document.querySelectorAll('#logFeed .illus-card')).filter(e => e.offsetParent !== null).length") == 0)
+    # 로그 피드가 Phaser 무대 바로 아래에서 시작한다
+    geo = page.evaluate("""() => { const sw=document.getElementById('stageWindow').getBoundingClientRect(); const lf=document.getElementById('logFeed').getBoundingClientRect(); const h=document.getElementById('header').getBoundingClientRect(); const w=document.getElementById('achToastWrap').getBoundingClientRect(); const t=document.querySelector('.ach-toast'); return {stageBottom: Math.round(sw.bottom), logTop: Math.round(lf.top), headerBottom: Math.round(h.bottom), wrapTop: Math.round(w.top), toastTop: t ? Math.round(t.getBoundingClientRect().top) : null}; }""")
+    check('log feed starts right under Phaser stage window', abs(geo['logTop'] - geo['stageBottom']) <= 2, geo)
+    check('achievement toast sits below header (no title overlap)', geo['wrapTop'] >= geo['headerBottom'], geo)
+    check('achievement toast box itself does not overlap header title', geo['toastTop'] is None or geo['toastTop'] >= geo['headerBottom'], geo)
+
     ov2 = page.evaluate('document.documentElement.scrollWidth - window.innerWidth')
     check('mobile: no horizontal overflow in play view', ov2 <= 2, ov2)
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-play.png'))
+    shutil.copyfile(os.path.join(OUT, 'lifesimul-passport-play.png'), os.path.join(OUT, 'lifesimul-passport-play-fixed.png'))
 
     # ---- 행동력 · 활동(공부) ----
     smart0 = st['smart']

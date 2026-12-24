@@ -250,7 +250,7 @@ function updateBirthPreview(){
   const el = document.getElementById('birthPreview');
   if(!el) return;
   if(birthMode==='choose'){
-    const sel = document.getElementById('birthCountry');
+    const sel = document.getElementById('birthCountrySelect');
     const c = COUNTRY_BY_CODE[sel && sel.value];
     el.innerHTML = c ? `📍 <b>${flagOf(c.code)} ${c.ko}</b> · 기대수명 ${Math.round((c.lifeM+c.lifeF)/2)}세 · 1인당 소득 $${Math.round(c.gdp).toLocaleString()} · 도시화 ${Math.round(c.urb)}%` : '';
   } else {
@@ -258,7 +258,7 @@ function updateBirthPreview(){
   }
 }
 function initBirthPicker(){
-  const sel = document.getElementById('birthCountry');
+  const sel = document.getElementById('birthCountrySelect');
   if(!sel) return;
   const list = COUNTRIES.filter(c=>c.code!=='ROW').slice().sort((a,b)=> a.code==='KOR' ? -1 : b.code==='KOR' ? 1 : a.ko.localeCompare(b.ko, 'ko'));
   sel.innerHTML = list.map(c=>`<option value="${c.code}">${flagOf(c.code)} ${c.ko}</option>`).join('');
@@ -271,7 +271,7 @@ function initBirthPicker(){
 
 function startGame(){
   Sound.ensureCtx(); Sound.click();
-  const sel = document.getElementById('birthCountry');
+  const sel = document.getElementById('birthCountrySelect');
   pendingBirth = drawBirthOrigin({ mode: birthMode, code: sel ? sel.value : 'KOR' });
   showBirthReveal(pendingBirth);
 }
@@ -441,6 +441,8 @@ function render(){
 
   // enable/disable dock buttons contextually (all always openable; content adapts inside)
   if(window.LifeFX && window.LifeFX.onRender) window.LifeFX.onRender(S);
+  // 헤더 높이가 스탯/자산 줄에 따라 바뀌므로 렌더 후 업적 토스트 위치를 다시 맞춘다.
+  positionAchToastWrap();
 }
 
 function addLog(text, cls, delta){
@@ -457,8 +459,8 @@ function addLog(text, cls, delta){
       return `<span>${nm} ${sign}${k==='money'?money(v).replace('-',''):v}</span>`;
     }).join('') + '</div>';
   }
-  const vis = logVisual(text, cls);
-  div.innerHTML = `${illustrationCard(vis.cat, vis.emoji, 'log')}<div class="age-tag">만 ${S.age}세</div><div class="txt">${text}</div>${deltaHtml}`;
+  // Phaser 캔버스가 메인 무대를 그리므로, 옛 DOM 방·캐릭터 일러스트(illus-card)는 로그에 넣지 않는다.
+  div.innerHTML = `<div class="age-tag">만 ${S.age}세</div><div class="txt">${text}</div>${deltaHtml}`;
   feed.appendChild(div);
   feed.scrollTop = feed.scrollHeight;
 }
@@ -868,10 +870,23 @@ function queueAchievementToast(ach){
   achToastQueue.push(ach);
   processAchToastQueue();
 }
+// 업적 토스트가 상단 여권 헤더(타이틀)와 겹치지 않도록 헤더 바로 아래에 띄운다.
+function positionAchToastWrap(){
+  const wrap = document.getElementById('achToastWrap');
+  const phone = document.getElementById('phone');
+  const header = document.getElementById('header');
+  if(!wrap || !phone || !header) return;
+  const pr = phone.getBoundingClientRect(), hr = header.getBoundingClientRect();
+  if(hr.height <= 0) return;
+  wrap.style.top = Math.round(hr.bottom - pr.top + 8) + 'px';
+}
+window.addEventListener('resize', positionAchToastWrap);
 function processAchToastQueue(){
   if(achToastBusy || !achToastQueue.length) return;
   const wrap = document.getElementById('achToastWrap');
   if(!wrap) return;
+  positionAchToastWrap();
+  requestAnimationFrame(positionAchToastWrap);
   achToastBusy = true;
   const ach = achToastQueue.shift();
   const div = document.createElement('div');

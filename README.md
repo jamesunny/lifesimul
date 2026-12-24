@@ -6,7 +6,9 @@
 
 ## 라이브
 
-- https://jamesunny.github.io/lifesimul/
+- Vercel (Production): https://lifesimul.vercel.app/
+- GitHub Pages: https://jamesunny.github.io/lifesimul/
+- GitHub: https://github.com/jamesunny/lifesimul
 
 ## 주요 기능
 

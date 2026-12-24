@@ -99,7 +99,7 @@ export const OFFERS = [
     title: { ko: '성인이 되어', en: 'Coming of age' },
     text: { ko: '성인의 첫 갈림길입니다. 무엇을 택할까요?', en: 'The first fork of adulthood. What will you choose?' },
     options: [
-      { id: 'university', label: { ko: '대학에 간다', en: 'Go to university' }, desc: { ko: '학비가 들지만 지식과 앞날이 크게 열린다.', en: 'Costs tuition, but opens knowledge and future.' }, cond: (s) => s.ambition === 'academic' || s.stats.know >= 50, out: { ko: '낯선 캠퍼스의 강의실에서 첫 강의를 들었다.', en: 'Sat in a first lecture on an unfamiliar campus.' }, fx: { know: 9, happy: 3, rel: 3, money: -0.35, incomeMult: 1.22, set: { college: true, eduLevel: 'university' } } },
+      { id: 'university', label: { ko: '대학에 간다', en: 'Go to university' }, desc: { ko: '학비가 들지만 지식과 앞날이 크게 열린다.', en: 'Costs tuition, but opens knowledge and future.' }, cond: (s) => s.ambition === 'academic' || s.stats.know >= 45, out: { ko: '낯선 캠퍼스의 강의실에서 첫 강의를 들었다.', en: 'Sat in a first lecture on an unfamiliar campus.' }, fx: { know: 9, happy: 3, rel: 3, money: -0.35, incomeMult: 1.22, set: { college: true, eduLevel: 'university' } } },
       { id: 'vocational', label: { ko: '직업학교·기술 훈련', en: 'Vocational training' }, desc: { ko: '기간이 짧고 바로 일할 수 있다.', en: 'Short course, into work quickly.' }, out: { ko: '학원과 현장을 오가며 기술을 익혔다.', en: 'Moved between workshop and site to learn a trade.' }, fx: { know: 5, incomeMult: 1.1, set: { eduLevel: 'vocational' } } },
       { id: 'work', label: { ko: '바로 일한다', en: 'Go straight to work' }, desc: { ko: '지금부터 경력과 소득이 쌓인다.', en: 'Experience and income start accruing now.' }, out: { ko: '첫 직장의 출근길이 시작되었다.', en: 'The commute to a first job began.' }, fx: { money: 0.3, rel: 1, incomeMult: 1.02, set: { eduLevel: 'highschool' } } },
     ],

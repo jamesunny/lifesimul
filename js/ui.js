@@ -7,7 +7,7 @@ import {
 import { t, pick, getLang, setLang } from './i18n.js';
 import {
   createLife, stepYear, applyOption, autoPick, setMilestoneNote, advancePeer,
-  secondsPerYear, lifeExpectancyOf, originStats, thisStats, updateIncome,
+  secondsPerYear, lifeExpectancyOf, originStats, thisStats, updateIncome, migrationChance,
   WORLD_BIRTHS_PER_SEC, WORLD_DEATHS_PER_SEC, KRW_PER_PPP, eraBirthYear,
 } from './sim.js';
 import { StarAudio } from './audio.js';
@@ -885,9 +885,7 @@ function showOffer(rolled) {
   if (G.play.auto) autoChoosePending();
 }
 function migChanceLocal() {
-  // mirror of sim.migrationChance via dynamic import-free approximation
-  const l = G.life; const f = l.flags;
-  return clamp(0.14 + l.stats.know / 260 + (f.eduLevel === 'university' ? 0.22 : f.eduLevel === 'vocational' ? 0.14 : 0) + (l.wealthTier >= 3 ? 0.1 : 0) + (l.talent.mods.migrateBonus ? 0.07 : 0) + (l.country.gdp < 8000 ? 0.04 : 0), 0.05, 0.88);
+  return G.life ? migrationChance(G.life) : 0;
 }
 function autoChoosePending() {
   if (!G.play.pendingOffer || !G.play.auto) return;

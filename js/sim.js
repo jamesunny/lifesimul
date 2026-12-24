@@ -173,6 +173,11 @@ export function createLife(opts = {}) {
     },
   });
 
+  // expose flag fields on the life object so event conditions can read s.married, s.children, ...
+  for (const k of ['married', 'partnered', 'solo', 'children', 'migrated', 'ambition', 'college', 'eduLevel', 'love', 'talentBoost', 'noMoreKids', 'childWork']) {
+    Object.defineProperty(life, k, { get() { return this.flags[k]; }, enumerable: false, configurable: true });
+  }
+
   // four peer lives born in the same second
   life.peers = [];
   for (let i = 0; i < 4; i++) life.peers.push(createPeer(life, i));
@@ -233,7 +238,7 @@ export function secondsPerYear(life) {
 export function hazardFor(country, gender, age, health, talent) {
   const hf = health < 25 ? 2.4 : health < 40 ? 1.6 : health < 55 ? 1.15 : health > 78 ? 0.8 : 1.0;
   const luck = (talent && talent.mods.hazard) ? talent.mods.hazard : 1;
-  if (age === 0) return Math.min(0.9, (country.imr / 1000) * 0.62 * hf * luck);
+  if (age === 0) return Math.min(0.9, (country.imr / 1000) * hf * luck);
   if (age <= 4) return Math.min(0.5, Math.max(0, (country.u5mr - country.imr) / 1000) / 4 * hf * luck);
   const L = gender === 'M' ? country.lifeM : country.lifeF;
   const b = 0.088;
@@ -368,12 +373,16 @@ function annualStatsUpdate(life) {
   updateIncome(life);
 
   // --- happiness
-  let target = 20 + c.happy * 4 + Math.log10(Math.max(400, life.income || c.gdp * 0.3)) * 5.5
-    + stats.rel * 0.22 + stats.health * 0.2
-    + (flags.married || flags.partnered ? 6 : 0) + (flags.children > 0 ? 2.5 : 0)
-    - (flags.solo ? 2 : 0) - (flags.migrated ? 1.5 : 0) + (m.calm || 0);
-  if (age < 18) target = 30 + c.happy * 4 + stats.rel * 0.25 + stats.health * 0.18 + (life.wealthTier === 0 ? -6 : life.wealthTier === 1 ? -3 : 0) + (m.happy || 0) * 0.6;
-  stats.happy = clamp(stats.happy + (clamp(target, 5, 96) - stats.happy) * 0.13 + life.rng.range(-1.4, 1.4), 0, 100);
+  const relInc = clamp(Math.log10(Math.max(300, life.income || c.gdp * 0.3) / Math.max(1, c.gdp)), -1.5, 1.5);
+  let target;
+  if (age < 18) {
+    target = c.happy * 8.6 + 10 + (stats.rel - 55) * 0.25 + (stats.health - 55) * 0.15 - (life.wealthTier === 0 ? 5 : life.wealthTier === 1 ? 2 : 0) + (m.happy || 0) * 0.5;
+  } else {
+    target = c.happy * 8.6 + relInc * 3.5 + (stats.rel - 55) * 0.22 + (stats.health - 55) * 0.18
+      + (flags.married || flags.partnered ? 4 : 0) + (flags.children > 0 ? 1.5 : 0)
+      - (flags.solo ? 2 : 0) - (flags.migrated ? 1.5 : 0) + 2;
+  }
+  stats.happy = clamp(stats.happy + (clamp(target, 4, 94) - stats.happy) * 0.13 + life.rng.range(-1.4, 1.4), 0, 100);
 
   // --- knowledge (school growth handled in school step; after school drift to natural level)
   if (age >= 18 && age < 75) {
@@ -383,18 +392,15 @@ function annualStatsUpdate(life) {
     stats.know = clamp(stats.know - 0.15 + life.rng.range(-0.4, 0.4), 0, 100);
   }
 
-  // --- relationships
-  let dr = 0;
-  if (age < 18) dr = 0.45;
-  else if (age < 30) dr = 0.05;
-  else if (age < 60) dr = -0.12;
-  else if (age < 75) dr = -0.4;
-  else dr = -0.7;
-  if (flags.married || flags.partnered) dr += 0.28;
-  if (flags.children > 0 && age < 55) dr += 0.1;
-  if (flags.migrated && age < 40) dr -= 0.35;
-  if (dr < 0) dr *= res;
-  stats.rel = clamp(stats.rel + dr + life.rng.range(-1.2, 1.2), 0, 100);
+  // --- relationships (drift toward the bonds this life can actually hold)
+  if (age < 18) {
+    stats.rel = clamp(stats.rel + 0.55 + life.rng.range(-1.0, 1.2), 0, 100);
+  } else {
+    const targetRel = 42 + (life.wealthTier >= 3 ? 3 : 0) + (m.friendship ? 6 : 0)
+      + (flags.married || flags.partnered ? 18 : 0) + (flags.children > 0 ? 6 : 0)
+      - (flags.migrated ? 7 : 0) + (age > 75 ? 4 : 0) + Math.min(4, Math.max(-4, relInc * 2)) * res;
+    stats.rel = clamp(stats.rel + (targetRel - stats.rel) * 0.08 + life.rng.range(-1.1, 1.1), 0, 100);
+  }
 }
 
 export function updateIncome(life) {
@@ -473,19 +479,20 @@ export function rollOffer(life) {
 
 export function migrationChance(life) {
   const f = life.flags;
-  const p = 0.14 + life.stats.know / 260 + (f.eduLevel === 'university' ? 0.22 : f.eduLevel === 'vocational' ? 0.14 : 0)
-    + (life.wealthTier >= 3 ? 0.1 : 0) + (life.talent.mods.migrateBonus ? 0.07 : 0)
-    + (life.country.gdp < 8000 ? 0.04 : 0);
-  return clamp(p, 0.05, 0.88);
+  const p = 0.08 + life.stats.know / 320 + (f.eduLevel === 'university' ? 0.18 : f.eduLevel === 'vocational' ? 0.1 : 0)
+    + (life.wealthTier >= 3 ? 0.06 : 0) + (life.talent.mods.migrateBonus ? 0.06 : 0)
+    + (life.country.gdp < 8000 ? 0.03 : 0);
+  return clamp(p, 0.03, 0.82);
 }
 
 export function autoScore(life, option) {
   const fx = option.fx || {};
   let s = (fx.health || 0) * 1.0 + (fx.happy || 0) * 1.1 + (fx.know || 0) * 0.7 + (fx.rel || 0) * 0.85
-    + (fx.money || 0) * 16 + ((fx.incomeMult || 1) - 1) * 55;
+    + (fx.money || 0) * 10 + ((fx.incomeMult || 1) - 1) * 55;
   if (fx.special === 'migrate') {
     const p = migrationChance(life);
-    s = p * 34 - (1 - p) * 16 + (life.stats.happy < 35 ? 6 : 0);
+    s = p * 32 - (1 - p) * 20 + (life.country.gdp < 10000 ? 6 : 0) - (life.country.gdp >= 20000 ? 9 : 0)
+      + (life.country.gdp < 8000 && life.stats.happy < 40 ? 3 : 0);
   } else if (fx.special === 'venture') {
     s = 0.52 * 26 - 0.48 * 14 + (life.stats.know > 60 ? 3 : 0);
   }
@@ -634,7 +641,7 @@ function rollBeat(life) {
 function schoolYear(life) {
   const { age, country: c, stats, flags, talent } = life;
   if (age < 6 || age > 17) return;
-  const attendP = clamp(0.22 + life.wealthTier * 0.17 + c.edu / 14 - (flags.childWork ? 0.5 : 0), 0.08, 0.985);
+  const attendP = clamp(0.08 + life.wealthTier * 0.17 + c.edu / 18 - (flags.childWork ? 0.5 : 0), 0.05, 0.985);
   const inSchool = flags.childWork ? life.rng.chance(0.25) : life.rng.chance(attendP);
   if (inSchool) {
     flags.schoolYears += 1;
@@ -655,12 +662,13 @@ export function stepYear(life) {
   const age = life.age;
 
   schoolYear(life);
+  if (age === 18 && !life.flags.eduLevel) {
+    life.flags.eduLevel = life.flags.schoolYears < 6 ? 'none' : 'highschool';
+  }
   annualStatsUpdate(life);
 
-  // migration life-expectancy context is embedded in country already
-
-  // death check
-  const h = hazardFor(life.country, life.gender, age, life.stats.health, life.talent);
+  // death check — the year just lived was age-1 (age 1 = the first year of life = infant hazard)
+  const h = hazardFor(life.country, life.gender, age - 1, life.stats.health, life.talent);
   if (rng.chance(h)) {
     return die(life);
   }
@@ -773,7 +781,7 @@ export function advancePeer(p, targetAge) {
     p.stats.know = clamp(p.stats.know + (age < 18 ? 1.6 : 0.2), 0, 100);
 
     // death
-    const h = hazardFor(p.country, p.gender, age, p.stats.health, p.talent);
+    const h = hazardFor(p.country, p.gender, age <= 5 ? age - 1 : age, p.stats.health, p.talent);
     if (rng.chance(h)) {
       p.alive = false;
       p.deathAge = age;

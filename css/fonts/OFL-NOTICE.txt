@@ -1,0 +1,6 @@
+The self-hosted webfont subsets in this folder are licensed under the SIL Open Font License 1.1:
+
+- Gowun Batang (Copyright 2021 The Gowun Batang Project Authors) — https://fonts.google.com/specimen/Gowun+Batang
+- Cormorant Garamond (Copyright 2015 The Cormorant Project Authors) — https://fonts.google.com/specimen/Cormorant+Garamond
+
+They were fetched as unicode-range woff2 subsets from Google Fonts and are redistributed here under the same license.

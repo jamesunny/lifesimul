@@ -58,29 +58,51 @@ UNICEF, World Happiness Report 2024 (2023–24년 어림값). 세계 지도는 N
 | `char-{m,f}-{child,teen,youth,adult,mid,elder}.webp` | 무대 위 2D 캐릭터 (성별 × 생애 6단계, 투명 WebP) | 높이 420 |
 | `face-{m,f}-{child,teen,youth,adult,mid,elder}.webp` | 여권 헤더 프로필 아이콘 (같은 캐릭터 얼굴 크롭) | 200×200 |
 | `evt-*.webp` (17종) | 이벤트 팝업·스토리/진단 시트·스탬프·엔딩용 2D 일러스트 (31개 카테고리 → 17종 매핑) | 640×270 |
+| `ui-*.webp` (11종) | UI 통일용 Higgsfield UI 아트 — 여권 커버 헤더(`ui-header-cover`), 종이 텍스처(`ui-paper-bg`·`ui-paper-wash`), 엠블럼(`ui-emblem`), 크림슨 CTA 플레이트(`ui-btn-crimson`), 종이 행동 버튼(`ui-btn-paper`), 카드 코너(`ui-card-corner`), 구분선(`ui-divider`), 스탬프 테두리(`ui-stamp-frame`), 왁스 씰(`ui-wax-seal`), 시트 트림(`ui-sheet-trim`) | 144~640px (합계 약 250KB) |
 
 - 히어로는 `<link rel="preload" as="image" fetchpriority="high">`, 나머지 DOM 이미지는 `loading="lazy" decoding="async"` + 고정 `width/height`(CLS 0).
 - 생애 단계 배경과 12종 캐릭터는 Phaser 텍스처로 로드됩니다. 캐릭터는 흰 배경 원본에서 배경을 제거한 투명 WebP(약 17~20KB)이고, 나이가 단계 경계(13·19·30·50·65세)를 넘으면 scene.js 가 해당 단계 캐릭터로 교체합니다. 헤더 아바타도 같은 캐릭터의 얼굴 크롭(face-*.webp)으로 바뀝니다. SVG/벡터 폴백은 두지 않으며 모든 일러스트는 Higgsfield 2D WebP만 사용합니다.
-- 이벤트·바텀시트·스탬프·엔딩의 `illustrationCard()`는 옛 픽셀 SVG 다이오라마를 버리고 `evt-*.webp` 를 고정 비율(`aspect-ratio: 640 / 270`) + `object-fit: cover` 로 렌더링합니다. 카테고리 매핑은 `js/game.js` 의 `EVT_ART`(예: study·school→evt-study, health·diagnosis→evt-health, generic·danger·weather→evt-unexpected, death→evt-death).
+- 이벤트·바텀시트·스탬프·엔딩의 `illustrationCard()`는 옛 픽셀 SVG 다이오라마를 버리고 `evt-*.webp` 를 고정 비율(`aspect-ratio: 640 / 270`) + `object-fit: cover` 로 렌더링합니다. 카테고리 매핑은 `src/js/game.js` 의 `EVT_ART`(예: study·school→evt-study, health·diagnosis→evt-health, generic·danger·weather→evt-unexpected, death→evt-death).
+- **UI 아트 통일 (`ui-*.webp`, 2026-12-25)**: 인트로·여권 헤더·행동 버튼 4종·다음 해 버튼·바텀시트·업적·출생 공개·스탬프 연출·엔딩을 모두 여권/여행 일지 컨셉(딥그린 가죽 + 금박 기요세 + 크림슨 + 앤틱 골드)으로 통일했습니다. 버튼 플레이트와 스탬프 테두리는 9-slice `border-image`, 코너 장식·구분선·왁스 씰·시트 트림은 `::before`/`::after`·`<img>` 로 적용됩니다(`css/app.css` 끝의 “UI 아트 통일” 섹션, `index.html` 의 타이틀·인트로 엠블럼, `src/js/game.js` 의 엔딩 씰·구분선). 상세 표는 `assets/art/PROMPTS.md`.
+
+## 코드 난독화(암호화) 빌드
+
+배포되는 `js/*.js` 는 읽기 쉬운 원본 `src/js/*.js` 를 `javascript-obfuscator` 로 난독화한 번들입니다.
+`index.html` 은 그대로 `js/*.js` 를 로드하므로 Vercel·GitHub Pages 에는 난독화된 코드만 배포됩니다.
+
+- 원본 소스: `src/js/{countries,birth,game,scene}.js` (수정은 항상 여기서)
+- 배포용 번들: `js/{countries,birth,game,scene}.js` — RC4 문자열 배열, hex 식별자, 제어흐름 평탄화(game·scene·birth), self-defending.
+  전역 이름(`renameGlobals:false`)은 보존해 inline `onclick` 핸들러(`startGame`, `openSheet` …), `window.LifeGame`·`window.__phaserGame` 핸드오프, 파일 간 전역 상수(`COUNTRIES`, `flagOf`, `drawBirthOrigin` …)가 그대로 동작합니다.
+- 빌드: `npm install && npm run build:obf` (스크립트 `scripts/build-obf.mjs`, 4파일 약 4초 · 원본 196KB → 번들 약 450KB · gzip 약 180KB)
+- 최신 여부 검사: `node scripts/build-obf.mjs --check`
+
+## 최적화 메모 (2026-12-25)
+
+- **이미지**: 히어로·엠블럼 `preload`, 나머지 DOM `<img>` 는 `loading="lazy" decoding="async"` + 고정 `width/height`(CLS 0). UI 에섯 11종은 합계 약 250KB WebP.
+- **메모리/이벤트**: Phaser 무대 위치를 1.2초마다 폴링하던 타이머를 제거하고 `resize`·`orientationchange`·`visualViewport.resize` 이벤트를 rAF 1회로 디바운스(`scene.js` `scheduleLayout`, `game.js` `onViewportResize`). 씬 `shutdown` 시 리스너·트윈 정리, 캐릭터 숨쉬기 트윈은 항상 1개만 유지(탭 반응 중첩 시 트윈 누적 방지).
+- **DOM**: 로그 피드는 최근 100개만 유지(전체 기록은 `S.log`), 스탯 4칩은 값이 바뀔 때만 `innerHTML` 재생성.
 
 ## 기술 스택
 
 - **Phaser 3.90** (`vendor/phaser.min.js`, Arcade Physics 빌드) — 장면·캐릭터·파티클·전환 (세로 430×900, `Phaser.Scale.FIT`)
 - **DOM/CSS HUD** — 선명한 한글 UI(여권 헤더·로그·바텀시트·출생 공개·엔딩). `.phone` 프레임(최대 430px) 안에 캔버스와 HUD 결합
-- 정적 사이트 (빌드 도구 없음), Web Audio API 합성 효과음, `localStorage` 설정/기록
+- 정적 사이트 — JS 는 `src/js/` 원본을 `scripts/build-obf.mjs`(javascript-obfuscator)로 난독화해 `js/` 에 배포, Web Audio API 합성 효과음, `localStorage` 설정/기록
 - 폰트: Galmuri, Do Hyeon, Gowun Dodum, Nanum Gothic (외부 CSS)
 
 ## 파일 구조
 
 ```
 index.html            # 타이틀·인트로·출생 공개·여권 헤더·스테이지·로그·독·시트
-css/app.css           # 모바일 세로뷰 UI 스타일
-js/countries.js       # 세계 출생 데이터 + 세계 지도 마스크
-js/birth.js           # 출생지 추첨 · 초기 보정 · 출생지 지도
-js/game.js            # 인생 시뮬레이션 엔진 + DOM HUD (원본 인생여권 로직 100%)
-js/scene.js           # Phaser 3 장면(배경·캐릭터·파티클·탭 반응·단계 전환)
+css/app.css           # 모바일 세로뷰 UI 스타일 (+ 끝부분 "UI 아트 통일" 섹션)
+src/js/countries.js   # [원본] 세계 출생 데이터 + 세계 지도 마스크
+src/js/birth.js       # [원본] 출생지 추첨 · 초기 보정 · 출생지 지도
+src/js/game.js        # [원본] 인생 시뮬레이션 엔진 + DOM HUD
+src/js/scene.js       # [원본] Phaser 3 장면(배경·캐릭터·파티클·탭 반응·단계 전환)
+js/*.js               # 배포용 난독화 번들 (npm run build:obf 산출물 — 직접 수정 금지)
+scripts/build-obf.mjs # javascript-obfuscator 빌드 스크립트 (--check 지원)
+package.json          # devDependency javascript-obfuscator 4.2.2 · npm run build:obf
 vendor/phaser.min.js  # Phaser 3.90.0 (Arcade Physics min)
-assets/art/*.webp     # Higgsfield 일러스트 (WebP)
+assets/art/*.webp     # Higgsfield 일러스트 (WebP) + ui-*.webp UI 아트 에셋
 tools/test_flow.py    # 로컬 E2E (Playwright, 모바일 390×844 + Safari 가용 높이 390×660 + 데스크톱 1320×900)
 tools/test_live.py    # 라이브 스모크 (Playwright, 모바일 390×844 + 390×660)
 ```

@@ -775,3 +775,179 @@
 .log-feed .illus-card{ display:none; }
 .illus-card.log{ margin-bottom:8px; }
 .illus-card.log .illus-emoji{ width:30px; height:30px; font-size:16px; top:6px; right:6px; border-width:1.5px; }
+
+/* ============================================================
+   UI 아트 통일 — Higgsfield Nano Banana UI 에셋 (assets/art/ui-*.webp)
+   여권 커버 헤더(ui-header-cover) · 엠블럼(ui-emblem) · 크림슨 CTA 플레이트(ui-btn-crimson)
+   종이 행동 버튼(ui-btn-paper) · 카드 코너(ui-card-corner) · 구분선(ui-divider)
+   스탬프 테두리(ui-stamp-frame) · 왁스 씰(ui-wax-seal) · 시트 트림(ui-sheet-trim)
+   종이 텍스처(ui-paper-bg) · 페인트 워시(ui-paper-wash)
+   ============================================================ */
+
+/* ---- 종이 바탕 ---- */
+.phone{ background: var(--paper) url(../assets/art/ui-paper-bg.webp) center / cover no-repeat; }
+.full-screen{ background: var(--paper) url(../assets/art/ui-paper-bg.webp) center / cover no-repeat; }
+.log-feed{
+  background-color: var(--paper);
+  background-image: url(../assets/art/ui-paper-bg.webp), repeating-linear-gradient(transparent 0 34px, #00000006 34px 35px);
+  background-size: cover, auto; background-position: center, 0 0; background-repeat: no-repeat, repeat;
+}
+
+/* ---- 여권 커버 헤더 (딥그린 가죽 + 금박 기요세) ---- */
+.passport-header{
+  background-color:#31493a;
+  background-image: linear-gradient(180deg, rgba(16,26,20,.62) 0%, rgba(16,26,20,.42) 55%, rgba(12,19,15,.68) 100%), url(../assets/art/ui-header-cover.webp);
+  background-size: cover, cover; background-position: center, center; background-repeat: no-repeat, no-repeat;
+  border-bottom:3px solid #23190f;
+  box-shadow: inset 0 1px 0 rgba(255,232,170,.14), 0 2px 0 rgba(217,164,65,.35);
+}
+.passport-header.stage-child{ background-color:#3f5c4a; background-image: linear-gradient(180deg, rgba(22,52,36,.5) 0%, rgba(16,38,26,.42) 55%, rgba(10,26,18,.68) 100%), url(../assets/art/ui-header-cover.webp); }
+.passport-header.stage-youth{ background-color:#2f3f5c; background-image: linear-gradient(180deg, rgba(20,38,62,.52) 0%, rgba(16,30,50,.42) 55%, rgba(10,20,34,.68) 100%), url(../assets/art/ui-header-cover.webp); }
+.passport-header.stage-adult{ background-color:#332b24; background-image: linear-gradient(180deg, rgba(30,24,18,.55) 0%, rgba(22,18,13,.45) 55%, rgba(14,11,8,.7) 100%), url(../assets/art/ui-header-cover.webp); }
+.passport-header.stage-elder{ background-color:#4a3f34; background-image: linear-gradient(180deg, rgba(52,40,34,.5) 0%, rgba(38,29,24,.42) 55%, rgba(22,17,13,.68) 100%), url(../assets/art/ui-header-cover.webp); }
+.passport-header::after{
+  content:""; position:absolute; left:0; right:0; bottom:-3px; height:3px; pointer-events:none;
+  background: linear-gradient(90deg, #8a5a20, #f0cf83 18%, #d9a441 50%, #f0cf83 82%, #8a5a20); opacity:.85;
+}
+.passport-title{
+  background: url(../assets/art/ui-emblem.webp) left center / 15px 15px no-repeat, url(../assets/art/ui-emblem.webp) right center / 15px 15px no-repeat;
+}
+.stat-chip{ background: rgba(10,17,13,.46); border:1.5px solid rgba(217,164,65,.45); box-shadow: inset 0 1px 0 rgba(255,240,200,.08); }
+.stat-chip .lbl{ color:#f6ecd2; opacity:.92; }
+.stat-bar-bg{ background: rgba(6,10,8,.62); border:1px solid rgba(217,164,65,.22); }
+.ap-row{ background: rgba(10,17,13,.46); border:1px solid rgba(217,164,65,.4); }
+.ap-row.empty{ border-color: rgba(255,120,110,.55); }
+.money-line{ text-shadow: 0 1px 0 rgba(0,0,0,.45); }
+.age-badge{ box-shadow: 0 3px 0 #1d130c, inset 0 0 0 2px rgba(255,225,160,.4); }
+
+/* ---- 주요 CTA : 크림슨 여권 버튼 플레이트 (9-slice) ----
+   border-image 는 border-width > 0 일 때만 슬라이스가 정상 렌더링된다(border-width:0 이면 흰 박스로 깨짐). */
+.next-year-btn, .start-btn, .restart-btn{
+  background: transparent;
+  border-style: solid; border-color: transparent; border-width: 18px 24px;
+  border-image-source: url(../assets/art/ui-btn-crimson.webp);
+  border-image-slice: 54 64 54 64 fill; border-image-repeat: stretch;
+  border-radius: 0; box-shadow: none; padding: 0 6px; line-height: 1.25;
+  color:#fff7e4; text-shadow: 0 1px 0 #54110d, 0 0 8px rgba(70,12,10,.5);
+  filter: drop-shadow(0 3px 0 rgba(31,19,12,.9)) drop-shadow(0 5px 8px rgba(0,0,0,.22));
+  transition: transform .08s ease, filter .08s ease;
+}
+.start-btn{ border-width: 16px 24px; }
+.next-year-btn:active, .start-btn:active, .restart-btn:active{ transform: translateY(3px); filter: drop-shadow(0 0 0 rgba(31,19,12,.9)) brightness(.93); }
+
+/* ---- 행동 버튼 4종 : 종이 플레이트 (활동·건강·관계·재산) ---- */
+.act-btn{
+  background-color: transparent; background-image: url(../assets/art/ui-btn-paper.webp);
+  background-size: 100% 100%; background-repeat: no-repeat;
+  border: 0; border-radius: 10px; box-shadow: none; padding: 8px 2px 9px;
+  filter: drop-shadow(0 2px 0 rgba(43,33,24,.45));
+  transition: transform .08s ease, filter .08s ease;
+}
+.act-btn:active{ transform: translateY(2px) scale(.985); box-shadow: none; filter: drop-shadow(0 0 0 rgba(43,33,24,.45)) brightness(.96); }
+.act-btn .ico{ filter: drop-shadow(0 1px 0 rgba(43,33,24,.25)); }
+
+/* ---- 바텀시트 : 여권 장식 트림 + 구분선 + 종이 옵션 ---- */
+.sheet{
+  background: var(--paper) url(../assets/art/ui-paper-bg.webp) center / cover no-repeat;
+  border: 2px solid #2b2118; border-bottom: none;
+  box-shadow: 0 -8px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.5);
+}
+.sheet::before{
+  content:""; position:absolute; left:0; right:0; top:0; height:8px; pointer-events:none; z-index:2;
+  background: url(../assets/art/ui-sheet-trim.webp) center / 100% 100% no-repeat; border-radius: 10px 10px 0 0;
+}
+.sheet h3{
+  padding-bottom: 10px;
+  border-bottom: 2px solid rgba(217,164,65,.55);
+}
+.sheet-close-x{
+  background: linear-gradient(180deg,#c94e42,#9e352c); color:#fff3d8; border:2px solid #2b2118;
+  box-shadow: 0 3px 0 #2b2118, inset 0 0 0 2px rgba(240,200,120,.65);
+}
+.sheet-close-x:active{ background:#8e2c25; }
+.sheet-option{
+  background: var(--card); border:2px solid #2b2118; border-radius:10px;
+  box-shadow: 0 3px 0 rgba(43,33,24,.22), inset 0 0 0 1.5px rgba(217,164,65,.5);
+}
+.sheet-option:active{ background:#f5ecd6; transform: translateY(2px); }
+.sheet-option .op-ico{
+  width:34px; height:34px; display:flex; align-items:center; justify-content:center; border-radius:9px;
+  background: radial-gradient(circle at 35% 30%, #fff9ea, #f0e2c0); border:1.5px solid #2b2118;
+  box-shadow: inset 0 0 0 1.5px rgba(217,164,65,.65); font-size:19px; flex-shrink:0;
+}
+.ach-card{ background: var(--card); border:1.5px solid var(--mustard); box-shadow: inset 0 0 0 1px rgba(217,164,65,.3); }
+
+/* ---- 인트로 : 커버 프레임 + 엠블럼 배지 ---- */
+.intro-cover{ border:2px solid #2b2118; box-shadow: 0 3px 0 rgba(43,33,24,.2), inset 0 0 0 1.5px rgba(217,164,65,.55); }
+.intro-emblem{
+  position:absolute; left:84px; top:-7px; width:34px; height:34px; z-index:2; pointer-events:none;
+  transform: rotate(8deg); filter: drop-shadow(0 2px 3px rgba(0,0,0,.35));
+}
+.intro-title{ text-shadow: 0 1px 0 rgba(255,255,255,.5); }
+.gender-btn{ background: var(--card); box-shadow: 0 3px 0 rgba(43,33,24,.22), inset 0 0 0 1.5px rgba(217,164,65,.45); }
+.gender-btn.selected{ background: linear-gradient(180deg,#c94e42,#a2382f); color:#fff8ea; box-shadow: 0 3px 0 #6e241e, inset 0 0 0 2px rgba(245,208,130,.7); }
+.name-input, .country-search{ box-shadow: inset 0 2px 4px rgba(43,33,24,.10), inset 0 0 0 1px rgba(217,164,65,.35); }
+.country-select-btn{ box-shadow: 0 3px 0 rgba(43,33,24,.22), inset 0 0 0 1.5px rgba(217,164,65,.5); }
+.country-chip.selected{ box-shadow: inset 0 0 0 1.5px rgba(245,208,130,.75); }
+.birth-preview{ box-shadow: inset 0 0 0 1px rgba(217,164,65,.35); }
+
+/* ---- 출생 공개 카드 · 엔딩 카드 : 페인트 워시 종이 + 금빛 코너 장식 + 스탬프 프레임 ---- */
+.birth-card, .ending-card{
+  background: var(--card) url(../assets/art/ui-paper-wash.webp) center / cover no-repeat;
+  box-shadow: 0 4px 0 rgba(43,33,24,.15), inset 0 0 0 2px rgba(217,164,65,.35);
+}
+.birth-card::before, .ending-card::before,
+.birth-card::after, .ending-card::after{
+  content:""; position:absolute; width:56px; height:56px; pointer-events:none; z-index:1;
+  background: url(../assets/art/ui-card-corner.webp) center / contain no-repeat;
+}
+.birth-card::before, .ending-card::before{ top:-3px; left:-3px; }
+.birth-card::after, .ending-card::after{ bottom:-3px; right:-3px; transform: rotate(180deg); }
+.birth-stamp-mark{
+  border:0; background: url(../assets/art/ui-stamp-frame.webp) center / 100% 100% no-repeat;
+  padding: 7px 12px 8px; color: var(--stamp-red); font-size:11.5px; border-radius:8px;
+  transform: rotate(9deg); letter-spacing:2px; opacity:.95; z-index:2;
+}
+.ending-seal{
+  position:absolute; top:-18px; right:-10px; width:66px; height:66px; z-index:3; pointer-events:none;
+  transform: rotate(11deg); filter: drop-shadow(0 3px 4px rgba(0,0,0,.3));
+}
+.ending-divider{ display:block; width:100%; height:auto; margin:12px 0 4px; opacity:.92; }
+.ending-badge{ box-shadow: inset 0 0 0 2px rgba(217,164,65,.55); }
+
+/* ---- 스탬프 연출 : 잉크 고무 도장 프레임(9-slice) ---- */
+.stamp-mark{
+  border-style: solid; border-color: transparent; border-width: 22px 24px;
+  border-image-source: url(../assets/art/ui-stamp-frame.webp);
+  border-image-slice: 44 44 44 44 fill; border-image-repeat: stretch;
+  box-shadow: none; background: #fffaf0; border-radius: 16px; padding: 4px 6px;
+}
+
+/* ---- 타이틀 화면 : 엠블럼 + 금빛 프레임 ---- */
+.title-emblem{
+  display:block; width:78px; height:78px; margin:0 auto 10px;
+  filter: drop-shadow(0 5px 12px rgba(0,0,0,.55));
+  animation: emblemFloat 4.8s ease-in-out infinite;
+}
+@keyframes emblemFloat{ 0%,100%{ transform: translateY(0) rotate(-2deg);} 50%{ transform: translateY(-4px) rotate(2deg);} }
+@media (prefers-reduced-motion: reduce){ .title-emblem{ animation:none; } }
+.title-screen::after{ content:""; position:absolute; inset:0; pointer-events:none; box-shadow: inset 0 0 0 3px rgba(217,164,65,.35), inset 0 0 60px rgba(10,8,6,.35); }
+.tap-start{
+  background: rgba(24,18,12,.72); border:2px solid var(--mustard); color:#ffe9b0;
+  box-shadow: 0 0 0 2px #2b2118, inset 0 0 0 1px rgba(255,230,170,.35), 0 6px 14px rgba(0,0,0,.35);
+}
+
+/* ---- 토스트·일러스트 카드 금빛 라인 ---- */
+.toast{ background:#2b2118; border:2px solid #2b2118; box-shadow: 0 0 0 1.5px rgba(217,164,65,.6), 0 3px 0 #1d140d, 0 4px 10px rgba(0,0,0,.35); }
+.ach-toast{ border:2px solid #2b2118; box-shadow: 0 0 0 1.5px rgba(217,164,65,.65), 0 3px 0 #00000040, 0 4px 10px #00000040; }
+.illus-card{ box-shadow: inset 0 0 0 2px rgba(43,33,24,.18), 0 0 0 1.5px rgba(217,164,65,.5), 3px 3px 0 #00000020; }
+
+/* ---- 짧은 뷰포트(≤760px) : 새 플레이트에서도 압축 여백 유지(인트로·출생 화면 스크롤 없음 유지) ---- */
+@media (max-height: 760px){
+  .next-year-btn{ border-width: 13px 22px; padding: 0 4px; }
+  .start-btn{ border-width: 11px 22px; padding: 0 4px; }
+  .act-btn{ padding: 4px 2px 5px; }
+  .intro-emblem{ left:66px; top:-7px; width:30px; height:30px; }
+  .birth-card::before, .ending-card::before,
+  .birth-card::after, .ending-card::after{ width:44px; height:44px; }
+}

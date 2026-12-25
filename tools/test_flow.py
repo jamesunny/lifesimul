@@ -128,7 +128,7 @@ def run_mobile(browser):
     page.wait_for_timeout(2200)
 
     # ---- 타이틀 화면 ----
-    check('title (ko)', '인생여권' in page.title() and '나의 인생 시뮬레이션' in page.title(), page.title())
+    check('title (ko)', '인생여권' in page.title() and ('인생시뮬레이션' in page.title() or '나의 인생 시뮬레이션' in page.title()), page.title())
     check('title screen visible', page.is_visible('#titleScreen'))
     check('hero art loaded (naturalWidth > 0)', page.eval_on_selector('.title-bg', 'e => e.naturalWidth > 0 && e.complete'), page.eval_on_selector('.title-bg', 'e => e.naturalWidth'))
     check('apex title logo is 인생여권', page.inner_text('.title-logo').strip() == '인생여권', page.inner_text('.title-logo'))
@@ -146,6 +146,21 @@ def run_mobile(browser):
     page.wait_for_timeout(350)
     check('intro screen visible after tap', page.is_visible('#introScreen'))
     check('cover art loaded (lazy)', page.eval_on_selector('.intro-cover', 'e => e.naturalWidth > 0 && e.complete'), page.eval_on_selector('.intro-cover', 'e => e.naturalWidth'))
+
+    # ---- UI 아트 통일 : Higgsfield UI 에셋(ui-*.webp) 로드 + 엠블럼 ----
+    ui_assets = ['ui-emblem', 'ui-btn-crimson', 'ui-btn-paper', 'ui-card-corner', 'ui-divider', 'ui-stamp-frame', 'ui-wax-seal', 'ui-sheet-trim', 'ui-header-cover', 'ui-paper-bg', 'ui-paper-wash']
+    ui_load = page.evaluate("""async (files) => { const res = {}; await Promise.all(files.map(f => new Promise(resolve => { const im = new Image(); im.onload = () => { res[f] = im.naturalWidth + 'x' + im.naturalHeight; resolve(); }; im.onerror = () => { res[f] = 'ERR'; resolve(); }; im.src = 'assets/art/' + f + '.webp'; }))); return res; }""", ui_assets)
+    bad_ui = {k: v for k, v in ui_load.items() if v == 'ERR' or not v}
+    check('all 11 Higgsfield UI art assets load (ui-*.webp)', not bad_ui, bad_ui)
+    check('title emblem art loaded (ui-emblem.webp)', page.eval_on_selector('.title-emblem', 'e => e.complete && e.naturalWidth > 0'), page.eval_on_selector('.title-emblem', 'e => e.naturalWidth'))
+    check('intro emblem art loaded', page.eval_on_selector('.intro-emblem', 'e => e.complete && e.naturalWidth > 0'))
+
+    # ---- 배포 번들 : 난독화된 js/*.js 를 로드(src/js/ 원본은 페이지가 직접 로드하지 않음) ----
+    srcs = page.evaluate("() => Array.from(document.scripts).map(s => s.getAttribute('src')).filter(Boolean)")
+    check('page loads scripts only from js/ and vendor/ (src/js not loaded)', any(s == 'js/game.js' for s in srcs) and all(s.startswith('js/') or s.startswith('vendor/') for s in srcs), srcs)
+    bundle = page.evaluate("""async () => { const r = await fetch('js/game.js'); const t = await r.text(); return {len: t.length, banner: t.indexOf('인생여권 배포용 번들') >= 0, hex: /_0x[0-9a-f]{3,}/.test(t)}; }""")
+    check('js/game.js served is the obfuscated bundle (src/js preserved separately)', bundle['banner'] and bundle['hex'], bundle)
+    check('obfuscated game bundle stays lean (< 400KB)', 0 < bundle['len'] < 400 * 1024, bundle['len'])
     check('birth picker defaults to random statistics', 'selected' in page.get_attribute('#birthRandom', 'class'))
     check('birth preview (random) mentions 출생', '출생' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:50])
 
@@ -242,6 +257,13 @@ def run_mobile(browser):
     # 중복 방/캐릭터 일러스트 제거 — 로그 피드에 옛 DOM 일러스트가 남지 않아야 한다
     check('log feed has no legacy illus-card (room illustration)', page.locator('#logFeed .illus-card').count() == 0, page.locator('#logFeed .illus-card').count())
     check('no visible illus-card in log feed', page.evaluate("() => Array.from(document.querySelectorAll('#logFeed .illus-card')).filter(e => e.offsetParent !== null).length") == 0)
+    # UI 아트 통일 : 헤더 커버 · CTA 크림슨 플레이트 · 행동 버튼 종이 플레이트 · 시트 트림
+    uistyle = page.evaluate("""() => { const cs = s => getComputedStyle(document.querySelector(s)); const hdr = cs('#header'); const ny = cs('.next-year-btn'); const act = cs('.act-btn'); const sh = document.getElementById('sheetBody'); return { headerBg: hdr.backgroundImage.includes('ui-header-cover.webp'), headerEmblem: cs('.passport-title').backgroundImage.includes('ui-emblem.webp'), nextImg: ny.borderImageSource.includes('ui-btn-crimson.webp'), actBg: act.backgroundImage.includes('ui-btn-paper.webp'), sheetTrim: getComputedStyle(sh, '::before').backgroundImage.includes('ui-sheet-trim.webp'), phonePaper: getComputedStyle(document.getElementById('phone')).backgroundImage.includes('ui-paper-bg.webp') }; }""")
+    check('header uses Higgsfield passport cover art + emblem', uistyle['headerBg'] and uistyle['headerEmblem'], uistyle)
+    check('next-year CTA uses crimson button plate (9-slice border-image)', uistyle['nextImg'], uistyle)
+    check('4 action buttons use paper button plate', uistyle['actBg'], uistyle)
+    check('bottom sheet uses Higgsfield trim', uistyle['sheetTrim'], uistyle)
+    check('phone background uses paper texture', uistyle['phonePaper'], uistyle)
     # 로그 피드가 Phaser 무대 바로 아래에서 시작한다
     geo = page.evaluate("""() => { const sw=document.getElementById('stageWindow').getBoundingClientRect(); const lf=document.getElementById('logFeed').getBoundingClientRect(); const h=document.getElementById('header').getBoundingClientRect(); const w=document.getElementById('achToastWrap').getBoundingClientRect(); const t=document.querySelector('.ach-toast'); return {stageBottom: Math.round(sw.bottom), logTop: Math.round(lf.top), headerBottom: Math.round(h.bottom), wrapTop: Math.round(w.top), toastTop: t ? Math.round(t.getBoundingClientRect().top) : null}; }""")
     check('log feed starts right under Phaser stage window', abs(geo['logTop'] - geo['stageBottom']) <= 2, geo)
@@ -321,6 +343,7 @@ def run_mobile(browser):
     check('stamp illus-card is a Higgsfield evt webp <img>', sm['src'].endswith('evt-family.webp') and sm['complete'] and sm['w'] > 0, sm)
     check('stamp has no vector SVG', sm['svg'] == 0, sm)
     check('stamp illustration keeps 640:270 aspect (CLS 0)', sm['cardW'] > 0 and abs(sm['cardH'] - sm['cardW'] * 270 / 640) <= 2, f"{sm['cardW']}x{sm['cardH']}")
+    check('stamp overlay uses Higgsfield stamp frame', page.evaluate("() => getComputedStyle(document.getElementById('stampMark')).borderImageSource.includes('ui-stamp-frame.webp')"))
     wait_until(lambda: not page.is_visible('#stampOverlay'), timeout=3)
 
     # ---- 다음 해로 넘어가기 ----
@@ -371,6 +394,8 @@ def run_mobile(browser):
     ending_art = page.evaluate("""() => { const i = document.querySelector('#endingScreen .illus-card img.illus-img'); return i ? { src: i.getAttribute('src'), w: i.naturalWidth, complete: i.complete, svg: document.querySelectorAll('#endingScreen svg').length } : null; }""")
     check('ending illustration is a Higgsfield evt-death webp <img>', bool(ending_art) and ending_art['src'] == 'assets/art/evt-death.webp' and ending_art['complete'] and ending_art['w'] == 640, ending_art)
     check('ending has no vector SVG', bool(ending_art) and ending_art['svg'] == 0, ending_art)
+    end_ui = page.evaluate("""() => { const s = document.querySelector('.ending-seal'); const d = document.querySelector('.ending-divider'); const corner = getComputedStyle(document.querySelector('.ending-card'), '::before').backgroundImage; const wash = getComputedStyle(document.querySelector('.ending-card')).backgroundImage; return { seal: s ? (s.complete && s.naturalWidth > 0 && s.getAttribute('src').endsWith('ui-wax-seal.webp')) : false, div: d ? (d.complete && d.naturalWidth > 0 && d.getAttribute('src').endsWith('ui-divider.webp')) : false, corner: corner.includes('ui-card-corner.webp'), wash: wash.includes('ui-paper-wash.webp') }; }""")
+    check('ending uses wax seal + divider + card corner + paper wash', all(end_ui.values()), end_ui)
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-ending.png'))
     page.click('.restart-btn')
     page.wait_for_timeout(400)

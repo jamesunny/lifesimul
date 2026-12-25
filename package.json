@@ -1,0 +1,12 @@
+{
+  "name": "lifesimul",
+  "version": "1.1.0",
+  "private": true,
+  "description": "인생여권 — 나의 인생 시뮬레이션 (Phaser 3 모바일 세로뷰)",
+  "scripts": {
+    "build:obf": "node scripts/build-obf.mjs"
+  },
+  "devDependencies": {
+    "javascript-obfuscator": "4.2.2"
+  }
+}

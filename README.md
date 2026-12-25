@@ -56,9 +56,11 @@ UNICEF, World Happiness Report 2024 (2023–24년 어림값). 세계 지도는 N
 | `og.webp` | OG/공유 카드 이미지 | 1200×630 |
 | `char-{m,f}-{child,teen,youth,adult,mid,elder}.webp` | 무대 위 2D 캐릭터 (성별 × 생애 6단계, 투명 WebP) | 높이 420 |
 | `face-{m,f}-{child,teen,youth,adult,mid,elder}.webp` | 여권 헤더 프로필 아이콘 (같은 캐릭터 얼굴 크롭) | 200×200 |
+| `evt-*.webp` (17종) | 이벤트 팝업·스토리/진단 시트·스탬프·엔딩용 2D 일러스트 (31개 카테고리 → 17종 매핑) | 640×270 |
 
 - 히어로는 `<link rel="preload" as="image" fetchpriority="high">`, 나머지 DOM 이미지는 `loading="lazy" decoding="async"` + 고정 `width/height`(CLS 0).
-- 생애 단계 배경과 12종 캐릭터는 Phaser 텍스처로 로드됩니다. 캐릭터는 흰 배경 원본에서 배경을 제거한 투명 WebP(약 17~20KB)이고, 나이가 단계 경계(13·19·30·50·65세)를 넘으면 scene.js 가 해당 단계 캐릭터로 교체합니다. 헤더 아바타도 같은 캐릭터의 얼굴 크롭(face-*.webp)으로 바뀝니다. 텍스처 로드 실패 시에만 기존 SVG 픽셀 캐릭터로 폴백합니다.
+- 생애 단계 배경과 12종 캐릭터는 Phaser 텍스처로 로드됩니다. 캐릭터는 흰 배경 원본에서 배경을 제거한 투명 WebP(약 17~20KB)이고, 나이가 단계 경계(13·19·30·50·65세)를 넘으면 scene.js 가 해당 단계 캐릭터로 교체합니다. 헤더 아바타도 같은 캐릭터의 얼굴 크롭(face-*.webp)으로 바뀝니다. SVG/벡터 폴백은 두지 않으며 모든 일러스트는 Higgsfield 2D WebP만 사용합니다.
+- 이벤트·바텀시트·스탬프·엔딩의 `illustrationCard()`는 옛 픽셀 SVG 다이오라마를 버리고 `evt-*.webp` 를 고정 비율(`aspect-ratio: 640 / 270`) + `object-fit: cover` 로 렌더링합니다. 카테고리 매핑은 `js/game.js` 의 `EVT_ART`(예: study·school→evt-study, health·diagnosis→evt-health, generic·danger·weather→evt-unexpected, death→evt-death).
 
 ## 기술 스택
 

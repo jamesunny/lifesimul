@@ -37,3 +37,35 @@ nostalgic mid-century picture-book style. (모든 프롬프트에 `No text, no l
 공통 접미사: `Hand-painted gouache with soft risograph grain, nostalgic mid-century picture-book storybook style, warm palette of mustard yellow, brick red, deep teal. Entire body visible from head to toe, centered, standing straight, arms relaxed at sides. Plain solid pure white background, isolated character with no ground shadow, no scenery, no border. No text, no letters, no numbers, no watermark, no logos.`
 
 처리 스크립트: `work/art-src/lifesimul/process_chars.py` (원본 PNG → 투명 WebP + 얼굴 크롭).
+
+## 이벤트·시트 일러스트 (`evt-*.webp`)
+
+이벤트 팝업(❗ 예상치 못한 일)·스토리 시트·진단 시트·스탬프 연출·엔딩의 일러스트는
+모두 Higgsfield **Nano Banana (무제한 모드)** 로 `21:9` 생성(1536×672 PNG) 후
+흰 프레임을 잘라내고 **640×270 (2.37:1)** 로 중앙 크롭해 WebP(q88, 25~55KB)로 저장했습니다.
+옛 픽셀 SVG 다이오라마(`isoRoom`·`pixelPerson`·`prop*`)는 저장소에서 전부 제거했습니다.
+
+원본 PNG: `work/art-src/lifesimul/evt_raw/` · 프롬프트 JSON: `work/art-src/lifesimul/evt_prompts.json` ·
+후처리 스크립트: `work/art-src/lifesimul/process_evt.py`
+
+공통 접미사: `Hand-painted gouache with soft risograph grain, nostalgic mid-century picture-book storybook style, warm palette of mustard yellow, brick red, deep teal, olive green and cream paper. Wide horizontal banner composition, main subject centered in the middle band, uncluttered simple background, no people. No text, no letters, no numbers, no watermark, no logos.`
+
+| 파일 | 매핑 카테고리 | 장면 |
+| --- | --- | --- |
+| `evt-study.webp` | study, school | 햇살 드는 창가 책상 — 교과서 더미, 펼친 공책, 연필, 코코아, 스탠드, 가방 |
+| `evt-exercise.webp` | exercise | 아침 공원 산책로 — 벤치 위 운동화·물병, 줄넘기, 덤벨, 초록 나무 |
+| `evt-hobby.webp` | hobby, game, party | 취미 코너 — 이젤과 그림, 어쿠스틱 기타, 게임패드, 가랜드·풍선 |
+| `evt-rest.webp` | rest, selfcare, counsel | 조용한 휴식처 — 니트 담요 안락의자, 자는 고양이, 차, 펼친 책 |
+| `evt-health.webp` | health, diagnosis | 밝은 진료실 — 청진기, 혈압계, 약병, 물컵, 블루 커튼 |
+| `evt-love.webp` | love | 노을 공원 벤치 — 커피 두 잔, 꽃다발, 선물 상자, 하트·벚꽃잎 |
+| `evt-wedding.webp` | wedding | 햇살 정원 웨딩 — 꽃 아치, 금반지 쿠션, 리본 의자, 랜턴 |
+| `evt-family.webp` | family, baby | 가족 거실 — 바구니 요람, 아기 담요·토끼 인형, 블록·그림책 |
+| `evt-work.webp` | work, parttime, promotion | 금빛 도시 창가 사무실 책상 — 노트북, 커피, 서류, 트로피 |
+| `evt-business.webp` | business | 노을빛 동네 가게 — 줄무늬 어닝, 진열창, 간판 없는 나무판, 자전거 |
+| `evt-money.webp` | money, lottery | 저금과 행운 — 돼지저금통, 금화 더미, 새싹, 빈 티켓, 반짝임 |
+| `evt-property.webp` | property | 새 집 — 황동 열쇠, 미니어처 하우스, 이삿짐 상자, 붉은 지붕 집 |
+| `evt-car.webp` | car, trip | 해안 드라이브 — 청록빛 클래식카, 여행가방·카메라, 갈매기 |
+| `evt-social.webp` | social | 활기찬 카페 테이블 — 커피 세 잔, 하트 알림 스마트폰, 스파클 |
+| `evt-unexpected.webp` | generic, danger, danger2, weather | 예상치 못한 소동 — 바람에 날리는 우산·낙엽, 번개 구름과 햇살, 주사위 |
+| `evt-pet.webp` | pet | 거실 바닥 — 강아지·고양이, 밥그릇, 장난감, 화분 창가 |
+| `evt-death.webp` | death | 고요한 노을 언덕 — 은행나무 아래 벤치, 흰 비둘기, 작은 랜턴 |

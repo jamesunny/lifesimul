@@ -22,12 +22,7 @@
     return STAGES.length - 1;
   }
 
-  // 픽셀 캐릭터 SVG (game.js 의 pixelPerson 재사용) → 독립 SVG
-  function spriteSvg(gender, outfit, pose) {
-    let inner = '';
-    try { inner = pixelPerson(outfit, pose || 'idle', gender, 100); } catch (e) { inner = ''; }
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="82 48 36 48" width="144" height="192">' + inner + '</svg>';
-  }
+  // 캐릭터는 Higgsfield 2D 일러스트 WebP(char-*.webp)만 사용한다. SVG/벡터 폴백은 두지 않는다.
 
   // DOM 레이아웃으로 stage window 의 위치를 디자인 좌표(430×900)로 환산
   function computeBand() {
@@ -251,9 +246,7 @@
       this.charKey = key;
       if (this.char) { this.tweens.killTweensOf(this.char); this.char.destroy(); this.char = null; }
       if (this.textures.exists(key)) { this.placeChar(key); return; }
-      const svg = spriteSvg(gender, st.outfit, 'idle');
-      const uri = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
-      try { this.textures.addBase64(key, uri); } catch (e) { }
+      console.warn('[scene] character illustration texture missing:', key);
     }
 
     placeChar(key) {

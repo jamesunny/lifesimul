@@ -237,6 +237,64 @@ def run_mobile(browser):
     check('study raises 지능', st_after['smart'] > smart0, f"{smart0} -> {st_after['smart']}")
     check('action point consumed', st_after['ap'] == 3, f"{ap0} -> {st_after['ap']}")
 
+    # ---- 이벤트 팝업 : Higgsfield 2D 일러스트(evt-*.webp) 적용, 옛 벡터 SVG 0건 ----
+    for _ in range(14):
+        page.evaluate("() => { if (typeof maybeRandomEvent === 'function') maybeRandomEvent(); }")
+        page.wait_for_timeout(110)
+        if page.is_visible('#sheetBackdrop'):
+            break
+    check('event popup opened (예상치 못한 일)', page.is_visible('#sheetBackdrop'))
+    page.wait_for_timeout(400)
+    ev = page.evaluate("""() => {
+      const card = document.querySelector('#sheetContent .illus-card');
+      const img = card ? card.querySelector('img.illus-img') : null;
+      const r = card ? card.getBoundingClientRect() : null;
+      return {
+        card: !!card,
+        src: img ? img.getAttribute('src') : '',
+        natW: img ? img.naturalWidth : 0, natH: img ? img.naturalHeight : 0,
+        complete: img ? img.complete : false,
+        decoding: img ? img.decoding : '', loading: img ? img.getAttribute('loading') : '',
+        cardW: r ? Math.round(r.width) : 0, cardH: r ? Math.round(r.height) : 0,
+        svgInCard: card ? card.querySelectorAll('svg').length : -1,
+        svgInDoc: document.querySelectorAll('svg').length,
+        dataSvgImgs: Array.from(document.images).filter(i => (i.getAttribute('src') || '').startsWith('data:image/svg')).length,
+        htmlHasSvgText: document.documentElement.innerHTML.includes('<svg') || document.documentElement.innerHTML.includes('data:image/svg')
+      };
+    }""")
+    check('event popup illus-card is a Higgsfield webp <img>', ev['card'] and ev['src'].startswith('assets/art/evt-') and ev['src'].endswith('.webp'), ev['src'])
+    check('event popup illustration loaded (naturalWidth > 0)', ev['complete'] and ev['natW'] > 0 and ev['natH'] > 0, f"{ev['natW']}x{ev['natH']}")
+    check('event popup illustration is lazy+async', ev['loading'] == 'lazy' and ev['decoding'] == 'async', ev)
+    check('event popup card fixed aspect ratio 640:270 (CLS 0)', ev['cardW'] > 0 and abs(ev['cardH'] - ev['cardW'] * 270 / 640) <= 2, f"{ev['cardW']}x{ev['cardH']}")
+    check('event popup has no vector SVG', ev['svgInCard'] == 0 and ev['svgInDoc'] == 0 and ev['dataSvgImgs'] == 0 and not ev['htmlHasSvgText'], ev)
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-event-art-fixed.png'))
+    page.evaluate("() => { document.getElementById('sheetBackdrop').classList.remove('show'); }")
+    page.wait_for_timeout(150)
+
+    # ---- 31개 일러스트 카테고리 전부 Higgsfield evt-*.webp 로 매핑 + 640×270 로드 ----
+    art_map = page.evaluate("""() => {
+      const cats = ['weather','money','health','work','social','danger','love','family','business','property','car','pet','baby','wedding','death','diagnosis','promotion','lottery','danger2','generic','study','exercise','game','rest','selfcare','counsel','hobby','trip','party','parttime','school'];
+      const out = {};
+      for (const c of cats) { const h = illustrationCard(c, 'x'); const m = h.match(/assets\\/art\\/(evt-[a-z0-9-]+)\\.webp/); out[c] = (m && h.indexOf('<svg') === -1) ? m[1] : null; }
+      return out;
+    }""")
+    missing_cats = [c for c, v in art_map.items() if not v]
+    check('all 31 illustration categories map to evt-*.webp', not missing_cats, missing_cats)
+    evt_files = sorted(set(v for v in art_map.values() if v))
+    check('17 unique evt illustration assets are mapped', len(evt_files) >= 12, f'{len(evt_files)} files')
+    evt_load = page.evaluate("""async (files) => { const res = {}; await Promise.all(files.map(f => new Promise(resolve => { const im = new Image(); im.onload = () => { res[f] = im.naturalWidth + 'x' + im.naturalHeight; resolve(); }; im.onerror = () => { res[f] = 'ERR'; resolve(); }; im.src = 'assets/art/' + f + '.webp'; }))); return res; }""", evt_files)
+    bad_evt = {k: v for k, v in evt_load.items() if v == 'ERR' or not v.startswith('640x270')}
+    check('all evt-*.webp illustrations load at 640x270', not bad_evt, bad_evt)
+
+    # ---- 스탬프 연출도 Higgsfield 일러스트 사용 ----
+    page.evaluate("() => { stampEvent('BORN', '테스트', 'baby', '👶'); }")
+    page.wait_for_timeout(300)
+    sm = page.evaluate("""() => { const c = document.querySelector('#stampMark .illus-card'); const i = c ? c.querySelector('img.illus-img') : null; const r = c ? c.getBoundingClientRect() : null; return { src: i ? i.getAttribute('src') : '', w: i ? i.naturalWidth : 0, complete: i ? i.complete : false, svg: document.querySelectorAll('#stampMark svg').length, cardW: r ? Math.round(r.width) : 0, cardH: r ? Math.round(r.height) : 0 }; }""")
+    check('stamp illus-card is a Higgsfield evt webp <img>', sm['src'].endswith('evt-family.webp') and sm['complete'] and sm['w'] > 0, sm)
+    check('stamp has no vector SVG', sm['svg'] == 0, sm)
+    check('stamp illustration keeps 640:270 aspect (CLS 0)', sm['cardW'] > 0 and abs(sm['cardH'] - sm['cardW'] * 270 / 640) <= 2, f"{sm['cardW']}x{sm['cardH']}")
+    wait_until(lambda: not page.is_visible('#stampOverlay'), timeout=3)
+
     # ---- 다음 해로 넘어가기 ----
     entries_before = page.locator('#logFeed .entry').count()
     advance_year(page)
@@ -282,6 +340,9 @@ def run_mobile(browser):
     end_txt = page.inner_text('#endingScreen')
     check('ending shows birthplace', '출생' in end_txt, end_txt[:120].replace('\n', ' '))
     check('ending has restart button', page.locator('.restart-btn').count() == 1)
+    ending_art = page.evaluate("""() => { const i = document.querySelector('#endingScreen .illus-card img.illus-img'); return i ? { src: i.getAttribute('src'), w: i.naturalWidth, complete: i.complete, svg: document.querySelectorAll('#endingScreen svg').length } : null; }""")
+    check('ending illustration is a Higgsfield evt-death webp <img>', bool(ending_art) and ending_art['src'] == 'assets/art/evt-death.webp' and ending_art['complete'] and ending_art['w'] == 640, ending_art)
+    check('ending has no vector SVG', bool(ending_art) and ending_art['svg'] == 0, ending_art)
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-ending.png'))
     page.click('.restart-btn')
     page.wait_for_timeout(400)

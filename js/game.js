@@ -484,261 +484,34 @@ function addLog(text, cls, delta){
   feed.scrollTop = feed.scrollHeight;
 }
 
-/* ---------------- ILLUSTRATION SYSTEM : pixel-art isometric diorama ---------------- */
-// wide 200x100 stage so the room+character never get squashed (uses "slice" instead of stretching)
-const FLOOR_L = '#caa06a', FLOOR_R = '#b78c54', TRIM_C = '#f0e2c0';
-
-function isoRoom(t){
-  let planksL='', planksR='', fanL='', fanR='';
-  for(let i=1;i<5;i++) planksL += `<line x1="0" y1="${i*9}" x2="90" y2="${i*9}" stroke="#00000018" stroke-width="1.1"/>`;
-  for(let i=1;i<8;i++){ const x=90+i*13.7; planksR += `<line x1="${x}" y1="0" x2="${x}" y2="46" stroke="#00000018" stroke-width="1.1"/>`; }
-  for(let i=0;i<=5;i++) fanL += `<line x1="90" y1="47" x2="${i*18}" y2="100" stroke="#00000010" stroke-width="1"/>`;
-  for(let i=0;i<=6;i++) fanR += `<line x1="90" y1="47" x2="${112+i*16}" y2="100" stroke="#00000010" stroke-width="1"/>`;
-  return `
-    <rect x="0" y="0" width="90" height="46" fill="${t.wallL}"/>
-    <rect x="90" y="0" width="110" height="46" fill="${t.wallR}"/>
-    <rect x="88" y="0" width="2" height="46" fill="#00000022"/>
-    ${planksL}${planksR}
-    <rect x="0" y="43" width="200" height="4" fill="${TRIM_C}"/>
-    <polygon points="0,47 90,47 64,100 0,100" fill="${FLOOR_L}"/>
-    <polygon points="90,47 200,47 200,100 116,100" fill="${FLOOR_R}"/>
-    <g opacity="0.5">${fanL}${fanR}</g>
-    <ellipse cx="100" cy="88" rx="34" ry="8" fill="${t.rug}" opacity="0.5"/>
-    <polygon points="150,0 200,0 178,60 140,60" fill="#ffffff" opacity="0.10" class="px-lightshaft"/>
-    <circle class="px-mote px-mote-a" cx="152" cy="16" r="1.1" fill="#fff" opacity="0.7"/>
-    <circle class="px-mote px-mote-b" cx="168" cy="28" r="0.8" fill="#fff" opacity="0.55"/>
-    <circle class="px-mote px-mote-c" cx="160" cy="8" r="0.7" fill="#fff" opacity="0.6"/>
-  `;
-}
-function pixelPerson(outfit, pose, gender, xPos){
-  const skin='#f2c49b', hair='#3a2c22', x = xPos!==undefined ? xPos : 100;
-  pose = pose || 'idle';
-  gender = gender || '남';
-  const isF = gender === '여';
-  let arms, face='', extra='';
-  if(pose==='active'){
-    arms = `
-      <rect x="${x-15}" y="59" width="4" height="12" rx="1.5" fill="${outfit}" transform="rotate(-30 ${x-13} 65)"/>
-      <rect x="${x+11}" y="59" width="4" height="12" rx="1.5" fill="${outfit}" transform="rotate(30 ${x+13} 65)"/>`;
-    extra = `<circle cx="${x-12}" cy="55" r="1.6" fill="#7fc8f0"/><circle cx="${x+13}" cy="52" r="1.3" fill="#7fc8f0"/>`;
-  } else if(pose==='study'){
-    arms = `
-      <rect x="${x-14}" y="74" width="11" height="4" rx="1.5" fill="${outfit}"/>
-      <rect x="${x+3}" y="74" width="11" height="4" rx="1.5" fill="${outfit}"/>`;
-    extra = `<rect x="${x-8}" y="71" width="16" height="6" rx="1" fill="#fdf8ec" stroke="#00000022" stroke-width="0.8"/><line x1="${x}" y1="71" x2="${x}" y2="77" stroke="#00000022" stroke-width="0.8"/>`;
-  } else {
-    arms = `
-      <rect x="${x-11}" y="70" width="4" height="11" rx="1.5" fill="${outfit}"/>
-      <rect x="${x+7}" y="70" width="4" height="11" rx="1.5" fill="${outfit}"/>`;
-  }
-  if(pose==='sleep'){
-    face = `<rect x="${x-3.5}" y="64" width="3" height="1.3" fill="#2b2118"/><rect x="${x+0.5}" y="64" width="3" height="1.3" fill="#2b2118"/>`;
-    extra += `<text x="${x+9}" y="54" font-size="9" fill="#7a6a55" font-family="'Galmuri9',sans-serif">Zzz</text>`;
-  } else {
-    face = `<rect x="${x-3}" y="63" width="2" height="2" fill="#2b2118"/><rect x="${x+1}" y="63" width="2" height="2" fill="#2b2118"/>`;
-    if(isF) face += `<rect x="${x-2.2}" y="66.5" width="4.4" height="1" rx="0.5" fill="#c1443d" opacity="0.6"/>`;
-  }
-  // hair: longer side locks for women (reads clearly at a glance), short sideburns for men
-  const hairSide = isF
-    ? `<rect x="${x-7.5}" y="59" width="3" height="13" rx="1.2" fill="${hair}"/><rect x="${x+4.5}" y="59" width="3" height="13" rx="1.2" fill="${hair}"/>`
-    : `<rect x="${x-7}" y="59" width="3" height="4" fill="${hair}"/><rect x="${x+4}" y="59" width="3" height="4" fill="${hair}"/>`;
-  // torso: skirt flare for women, straight rectangle for men
-  const torso = isF
-    ? `<rect x="${x-8}" y="69" width="16" height="11" rx="2" fill="${outfit}"/><polygon points="${x-9},78 ${x+9},78 ${x+12},85 ${x-12},85" fill="${outfit}"/>`
-    : `<rect x="${x-8}" y="69" width="16" height="15" rx="2" fill="${outfit}"/>`;
-  const bobClass = pose==='sleep' ? 'px-breathe' : (pose==='active' ? '' : 'px-bob');
-  const blink = pose!=='sleep' ? `<rect class="px-blink" x="${x-6}" y="62.6" width="12" height="2" fill="${skin}" opacity="0"/>` : '';
-  return `
-    <g class="${bobClass}">
-    <rect x="${x-8}" y="83" width="6" height="9" fill="#3a3229"/>
-    <rect x="${x+2}" y="83" width="6" height="9" fill="#3a3229"/>
-    ${arms}
-    ${torso}
-    <rect x="${x-6}" y="59" width="12" height="11" rx="2" fill="${skin}"/>
-    ${face}
-    ${blink}
-    <rect x="${x-7}" y="56" width="14" height="5" rx="2" fill="${hair}"/>
-    ${hairSide}
-    ${extra}
-    </g>
-  `;
-}
-/* ---- room props : give each scene something to look at besides the character ---- */
-const PX_INK = '#2b2118';
-function propDesk(x,c){ return `
-  <rect x="${x-15}" y="71" width="30" height="15" rx="1" fill="#7a5c36"/>
-  <rect x="${x-15}" y="69" width="30" height="3" fill="#8d6b40"/>
-  <rect x="${x-7}" y="57" width="14" height="11" rx="1" fill="#3a3f47"/>
-  <rect x="${x-5}" y="59" width="10" height="7" fill="${c}"/>
-  <rect x="${x-2}" y="68" width="4" height="3" fill="#3a3f47"/>`; }
-function propBed(x){ return `
-  <rect x="${x-17}" y="70" width="34" height="17" rx="2" fill="#ffffff" stroke="#c7d3da" stroke-width="1.2"/>
-  <rect x="${x-17}" y="67" width="11" height="6" rx="2" fill="#e8eef2" stroke="#c7d3da" stroke-width="1"/>
-  <rect x="${x+2}" y="72" width="11" height="3" fill="#e2413a" opacity=".85"/>`; }
-function propGift(x,c){ return `
-  <rect x="${x-10}" y="74" width="20" height="14" fill="${c}"/>
-  <rect x="${x-10}" y="79" width="20" height="4" fill="#ffffffaa"/>
-  <rect x="${x-2}" y="74" width="4" height="14" fill="#ffffffaa"/>
-  <path d="M${x-6} 74 Q${x} 63 ${x+6} 74" stroke="#ffffffcc" stroke-width="3" fill="none"/>`; }
-function propTomb(x){ return `
-  <ellipse cx="${x}" cy="88" rx="15" ry="4" fill="#00000022"/>
-  <path d="M${x-11} 88 L${x-11} 73 Q${x-11} 62 ${x} 62 Q${x+11} 62 ${x+11} 73 L${x+11} 88 Z" fill="#c3c3ca" stroke="#7d7d86" stroke-width="1.4"/>
-  <rect x="${x-1.6}" y="70" width="3.2" height="11" fill="#8f8f97"/>
-  <rect x="${x-6}" y="74" width="12" height="3.2" fill="#8f8f97"/>`; }
-function propHearts(x,c){ return `
-  <path d="M${x-16} 68 q-6 -7 0 -12 q6 -4 9 2 q3 -6 9 -2 q6 5 0 12 q-5 5 -9 9 q-4 -4 -9 -9Z" fill="${c}" opacity=".9"/>
-  <path d="M${x+8} 76 q-3.5 -4.5 0 -7 q3.5 -3 5.5 1 q2 -4 5.5 -1 q3.5 2.5 0 7 q-2.7 3 -5.5 5.5 q-2.8 -2.5 -5.5 -5.5Z" fill="${c}" opacity=".7"/>`; }
-function propCouch(x,c){ return `
-  <rect x="${x-17}" y="74" width="34" height="13" rx="3" fill="${c}"/>
-  <rect x="${x-17}" y="65" width="9" height="11" rx="2" fill="${c}"/>
-  <rect x="${x+8}" y="65" width="9" height="11" rx="2" fill="${c}"/>`; }
-function propCar(x,c){ return `
-  <rect x="${x-19}" y="74" width="38" height="11" rx="3" fill="${c}"/>
-  <rect x="${x-12}" y="65" width="24" height="11" rx="3" fill="${c}"/>
-  <rect x="${x-9}" y="68" width="8" height="6" fill="#cdeaf5"/>
-  <rect x="${x+2}" y="68" width="8" height="6" fill="#cdeaf5"/>
-  <circle cx="${x-11}" cy="87" r="4.5" fill="#2b2118"/>
-  <circle cx="${x+11}" cy="87" r="4.5" fill="#2b2118"/>`; }
-function propDoghouse(x,c){ return `
-  <polygon points="${x-15},74 ${x},59 ${x+15},74" fill="#8a4a2a"/>
-  <rect x="${x-13}" y="74" width="26" height="13" fill="${c}"/>
-  <rect x="${x-5}" y="78" width="10" height="9" fill="#2b2118"/>`; }
-function propCloud(x,c){ return `
-  <ellipse cx="${x}" cy="62" rx="17" ry="8" fill="#fff" opacity="0.92"/>
-  <ellipse cx="${x-9}" cy="66" rx="10" ry="6" fill="#fff" opacity="0.85"/>
-  <line x1="${x-9}" y1="74" x2="${x-11}" y2="85" stroke="${c}" stroke-width="2.2"/>
-  <line x1="${x}" y1="74" x2="${x-2}" y2="85" stroke="${c}" stroke-width="2.2"/>
-  <line x1="${x+9}" y1="74" x2="${x+7}" y2="85" stroke="${c}" stroke-width="2.2"/>`; }
-function propTrophy(x,c){ return `
-  <rect x="${x-6}" y="83" width="12" height="4" fill="#7a5c36"/>
-  <rect x="${x-3}" y="79" width="6" height="6" fill="${c}" stroke="#00000030" stroke-width="1"/>
-  <rect x="${x-9}" y="68" width="18" height="12" rx="2" fill="${c}" stroke="#00000030" stroke-width="1.2"/>
-  <rect x="${x-13}" y="70" width="5" height="6" rx="2" fill="${c}" stroke="#00000030" stroke-width="1"/>
-  <rect x="${x+8}" y="70" width="5" height="6" rx="2" fill="${c}" stroke="#00000030" stroke-width="1"/>
-  <rect x="${x-4}" y="71" width="8" height="3" fill="#ffffff55"/>`; }
-function propDice(x,c){ return `
-  <rect x="${x-12}" y="73" width="17" height="17" rx="2" fill="#fff" stroke="${PX_INK}" stroke-width="1.5"/>
-  <circle cx="${x-6}" cy="78" r="1.4" fill="${PX_INK}"/><circle cx="${x-3.5}" cy="81.5" r="1.4" fill="${PX_INK}"/><circle cx="${x-1}" cy="85" r="1.4" fill="${PX_INK}"/>
-  <rect x="${x+6}" y="66" width="15" height="15" rx="2" fill="${c}" stroke="${PX_INK}" stroke-width="1.5"/>`; }
-function propWarning(x,c){ return `
-  <polygon points="${x},61 ${x-15},87 ${x+15},87" fill="${c}" stroke="${PX_INK}" stroke-width="1.5"/>
-  <rect x="${x-1.6}" y="70" width="3.2" height="10" fill="${PX_INK}"/>
-  <rect x="${x-1.6}" y="82" width="3.2" height="3.2" fill="${PX_INK}"/>`; }
-function propShop(x,c){ return `
-  <rect x="${x-17}" y="74" width="34" height="13" fill="${c}"/>
-  <rect x="${x-19}" y="65" width="38" height="9" fill="#e2413a" opacity="0.85"/>
-  <rect x="${x-19}" y="65" width="6.3" height="9" fill="#fff" opacity="0.9"/>
-  <rect x="${x-6.3}" y="65" width="6.3" height="9" fill="#fff" opacity="0.9"/>
-  <rect x="${x+6.3}" y="65" width="6.3" height="9" fill="#fff" opacity="0.9"/>`; }
-function propHouse(x,c){ return `
-  <rect x="${x-15}" y="74" width="30" height="14" fill="${c}"/>
-  <polygon points="${x-17},74 ${x},60 ${x+17},74" fill="#8a4a2a"/>
-  <rect x="${x-4}" y="80" width="8" height="8" fill="#3a2c22"/>`; }
-function propCoins(x,c){ return `
-  <ellipse cx="${x-7}" cy="86" rx="10" ry="4" fill="${c}"/><ellipse cx="${x-7}" cy="82" rx="10" ry="4" fill="${c}"/><ellipse cx="${x-7}" cy="78" rx="10" ry="4" fill="${c}"/>
-  <ellipse cx="${x+9}" cy="88" rx="7.5" ry="3.4" fill="${c}"/><ellipse cx="${x+9}" cy="84.5" rx="7.5" ry="3.4" fill="${c}"/>`; }
-function propDumbbell(x,c){ return `
-  <rect x="${x-12}" y="76" width="7" height="12" rx="1.5" fill="${c}"/>
-  <rect x="${x+5}" y="76" width="7" height="12" rx="1.5" fill="${c}"/>
-  <rect x="${x-5}" y="79.5" width="10" height="5" fill="${PX_INK}"/>
-  <rect x="${x-16}" y="86" width="32" height="3" fill="#00000022"/>`; }
-function propBook(x,c){ return `
-  <rect x="${x-13}" y="80" width="26" height="6" rx="1" fill="${c}"/>
-  <rect x="${x-10}" y="73" width="22" height="6" rx="1" fill="#e2413a" opacity="0.85"/>
-  <rect x="${x-8}" y="66" width="18" height="6" rx="1" fill="#4C7A52" opacity="0.85"/>`; }
-function propGamepad(x,c){ return `
-  <rect x="${x-16}" y="76" width="32" height="12" rx="6" fill="${c}"/>
-  <rect x="${x-11}" y="79" width="2.4" height="6" fill="#2b2118"/><rect x="${x-13.2}" y="80.8" width="6" height="2.4" fill="#2b2118"/>
-  <circle cx="${x+8}" cy="80" r="1.8" fill="#2b2118"/><circle cx="${x+13}" cy="83" r="1.8" fill="#2b2118"/>`; }
-function propPillow(x,c){ return `
-  <rect x="${x-18}" y="78" width="36" height="10" rx="4" fill="#ffffff" stroke="#dcd3bf" stroke-width="1"/>
-  <rect x="${x-13}" y="68" width="26" height="12" rx="5" fill="${c}"/>`; }
-function propMirror(x,c){ return `
-  <ellipse cx="${x}" cy="74" rx="11" ry="14" fill="#dbe8ef" stroke="${c}" stroke-width="3"/>
-  <rect x="${x-2}" y="87" width="4" height="6" fill="${c}"/>
-  <ellipse cx="${x-3}" cy="70" rx="3" ry="5" fill="#ffffff88"/>`; }
-function propCouchTalk(x,c){ return `
-  <rect x="${x-17}" y="76" width="30" height="11" rx="3" fill="${c}"/>
-  <rect x="${x-17}" y="68" width="8" height="10" rx="2" fill="${c}"/>
-  <path d="M${x+10} 62 q10 -2 9 8 q-1 7 -8 6 l-3 4 l0.5 -4.5 q-6 -2 -5 -8 q1 -6 6.5 -5.5Z" fill="#fff" stroke="#00000022" stroke-width="1"/>
-  <circle cx="${x+13}" cy="68" r="1" fill="${PX_INK}"/><circle cx="${x+16}" cy="68" r="1" fill="${PX_INK}"/><circle cx="${x+19}" cy="68" r="1" fill="${PX_INK}"/>`; }
-function propEasel(x,c){ return `
-  <rect x="${x-2}" y="62" width="3" height="26" fill="#8d6b40"/>
-  <rect x="${x-13}" y="62" width="22" height="16" rx="1" fill="#fff" stroke="#8d6b40" stroke-width="2"/>
-  <path d="M${x-9} 76 l4 -8 l3 5 l3 -4 l3 7 Z" fill="${c}" opacity="0.8"/>`; }
-function propSuitcase(x,c){ return `
-  <rect x="${x-14}" y="72" width="28" height="18" rx="3" fill="${c}"/>
-  <rect x="${x-6}" y="67" width="12" height="7" rx="2" fill="none" stroke="${c}" stroke-width="3"/>
-  <rect x="${x-14}" y="80" width="28" height="3" fill="#ffffff33"/>`; }
-function propBalloons(x,c){ return `
-  <ellipse cx="${x-9}" cy="68" rx="7" ry="9" fill="${c}"/><line x1="${x-9}" y1="77" x2="${x-9}" y2="88" stroke="#8d6b40" stroke-width="1"/>
-  <ellipse cx="${x+7}" cy="63" rx="6.5" ry="8.5" fill="#e8c23a"/><line x1="${x+7}" y1="71.5" x2="${x+7}" y2="88" stroke="#8d6b40" stroke-width="1"/>
-  <ellipse cx="${x}" cy="72" rx="6" ry="8" fill="#7fc8a0"/><line x1="${x}" y1="80" x2="${x}" y2="88" stroke="#8d6b40" stroke-width="1"/>`; }
-const PROP_FN = {
-  weather:propCloud, money:propCoins, health:propBed, work:propDesk, social:propCouch,
-  danger:propWarning, love:propHearts, family:propGift, business:propShop, property:propHouse,
-  car:propCar, pet:propDoghouse, baby:propGift, wedding:propHearts, death:propTomb,
-  diagnosis:propBed, promotion:propTrophy, lottery:propDice, danger2:propWarning, generic:propCouch,
-  study:propBook, exercise:propDumbbell, game:propGamepad, rest:propPillow, selfcare:propMirror,
-  counsel:propCouchTalk, hobby:propEasel, trip:propSuitcase, party:propBalloons, parttime:propShop,
+/* ---------------- ILLUSTRATION SYSTEM : Higgsfield 2D illustrations ---------------- */
+// 이벤트·바텀시트·스탬프·엔딩의 일러스트는 모두 Higgsfield(Nano Banana) 2D 일러스트 WebP다.
+// 옛 픽셀 SVG 다이오라마(isoRoom/pixelPerson/prop*)는 전부 제거했다.
+const EVT_ART = {
+  study:'evt-study', school:'evt-study',
+  exercise:'evt-exercise',
+  hobby:'evt-hobby', game:'evt-hobby', party:'evt-hobby',
+  rest:'evt-rest', selfcare:'evt-rest', counsel:'evt-rest',
+  health:'evt-health', diagnosis:'evt-health',
+  love:'evt-love',
+  wedding:'evt-wedding',
+  family:'evt-family', baby:'evt-family',
+  work:'evt-work', parttime:'evt-work', promotion:'evt-work',
+  business:'evt-business',
+  money:'evt-money', lottery:'evt-money',
+  property:'evt-property',
+  car:'evt-car', trip:'evt-car',
+  social:'evt-social',
+  generic:'evt-unexpected', danger:'evt-unexpected', danger2:'evt-unexpected', weather:'evt-unexpected',
+  pet:'evt-pet',
+  death:'evt-death',
 };
-// which pose the little pixel character strikes for a given scene category
-const POSE_FOR_CAT = {
-  exercise:'active', trip:'active', party:'active',
-  study:'study',
-  rest:'sleep',
-};
-const ILLUS_THEME = {
-  weather:   {wallL:'#cfe8f7', wallR:'#a9d2e8', rug:'#8fc4e0', outfit:'#4C7799', prop:'#4C7799'},
-  money:     {wallL:'#fff3c4', wallR:'#ffe485', rug:'#ffdd75', outfit:'#a5760a', prop:'#e8b93a'},
-  health:    {wallL:'#ffe1e1', wallR:'#ffc4c4', rug:'#ff9d9d', outfit:'#c1443d', prop:'#c1443d'},
-  work:      {wallL:'#e8e0cf', wallR:'#d8cdb0', rug:'#c2b394', outfit:'#5c4d33', prop:'#8fc1e0'},
-  social:    {wallL:'#ffe4f0', wallR:'#ffcfe4', rug:'#ffb3d6', outfit:'#c25b8a', prop:'#e8a4c4'},
-  danger:    {wallL:'#4a3a3a', wallR:'#3a2c2c', rug:'#6e2626', outfit:'#e0796c', prop:'#e8c23a'},
-  love:      {wallL:'#ffd9e0', wallR:'#ffc2cf', rug:'#ff9fb3', outfit:'#c1443d', prop:'#e0576b'},
-  family:    {wallL:'#fff0d9', wallR:'#ffe4bd', rug:'#ffd9a0', outfit:'#b5762a', prop:'#e8a94a'},
-  business:  {wallL:'#e8f5e0', wallR:'#d3ecc4', rug:'#b7e0a0', outfit:'#4C7A52', prop:'#4C7A52'},
-  property:  {wallL:'#e6ecf7', wallR:'#d0dbf0', rug:'#b7c8ea', outfit:'#4a5f8f', prop:'#7b93c2'},
-  car:       {wallL:'#e0f0f7', wallR:'#c8e6f0', rug:'#a8d8ea', outfit:'#2f6f8f', prop:'#3f8fae'},
-  pet:       {wallL:'#f5ecd9', wallR:'#ecdcb8', rug:'#e0c98a', outfit:'#8a6a2a', prop:'#c98a4a'},
-  baby:      {wallL:'#fff5f0', wallR:'#ffe6da', rug:'#ffd9c2', outfit:'#d98a5f', prop:'#e89a6a'},
-  wedding:   {wallL:'#fff0f5', wallR:'#ffe0ea', rug:'#ffd0e0', outfit:'#c1443d', prop:'#e0576b'},
-  death:     {wallL:'#e8e8ec', wallR:'#d0d0d8', rug:'#b8b8c2', outfit:'#6b6b76', prop:'#9a9aa2'},
-  diagnosis: {wallL:'#e0f0ff', wallR:'#c2e0ff', rug:'#a0c8f0', outfit:'#2f6f9f', prop:'#2f6f9f'},
-  promotion: {wallL:'#fff8e0', wallR:'#ffedb8', rug:'#ffe08a', outfit:'#b5860a', prop:'#e8b93a'},
-  lottery:   {wallL:'#fff0fa', wallR:'#ffdcf5', rug:'#f0c0ff', outfit:'#9a3fa0', prop:'#c65fd8'},
-  danger2:   {wallL:'#efe4cf', wallR:'#e0cba0', rug:'#d8a25a', outfit:'#8a4a1a', prop:'#e8b93a'},
-  generic:   {wallL:'#f0ece0', wallR:'#e0dac8', rug:'#d9d0b8', outfit:'#8a7d5f', prop:'#6b7f8a'},
-  study:     {wallL:'#e6f0e8', wallR:'#d2e4d6', rug:'#b9d9c2', outfit:'#3a5f4d', prop:'#4C7A52'},
-  exercise:  {wallL:'#e0f2ea', wallR:'#c5e6d8', rug:'#9fd6bd', outfit:'#2f7a5c', prop:'#e8583d'},
-  game:      {wallL:'#eae0f7', wallR:'#d6c4ec', rug:'#c2a8e0', outfit:'#6a4a9a', prop:'#8a5fc2'},
-  rest:      {wallL:'#e8ecf5', wallR:'#d4dcee', rug:'#c5cee6', outfit:'#5a6a8a', prop:'#8fa0c2'},
-  selfcare:  {wallL:'#fdeaf2', wallR:'#fad3e6', rug:'#f0b8d8', outfit:'#a8477a', prop:'#e0a4c4'},
-  counsel:   {wallL:'#eef2fb', wallR:'#dbe3f5', rug:'#c9d6ee', outfit:'#4a5f8f', prop:'#8fa8d8'},
-  hobby:     {wallL:'#fff4e0', wallR:'#ffe6bd', rug:'#f5cf94', outfit:'#a85f2a', prop:'#e0576b'},
-  trip:      {wallL:'#dff0f7', wallR:'#bfe2ef', rug:'#9dcfe4', outfit:'#2f7f9f', prop:'#3f8fae'},
-  party:     {wallL:'#fff0e0', wallR:'#ffdcb8', rug:'#ffc98a', outfit:'#c2586a', prop:'#e05a7a'},
-};
-// scenes where a second character (friend / date / spouse) should appear alongside the player
-const PAIR_CATS = {love:'opposite', wedding:'opposite', social:'random'};
+const EVT_ART_W = 640, EVT_ART_H = 270;
 function illustrationCard(category, emoji, size){
-  const t = ILLUS_THEME[category] || ILLUS_THEME.generic;
-  const propFn = PROP_FN[category] || propCouch;
-  const pose = POSE_FOR_CAT[category] || 'idle';
+  const art = EVT_ART[category] || 'evt-unexpected';
   const sizeClass = size==='log' ? ' log' : (size ? ' small' : '');
-  const mainGender = (typeof S !== 'undefined' && S && S.gender) || '남';
-  let peopleSvg;
-  if(PAIR_CATS[category]){
-    let compGender;
-    if(PAIR_CATS[category]==='opposite') compGender = mainGender==='남' ? '여' : '남';
-    else compGender = chance(0.5) ? '남' : '여';
-    const compOutfit = category==='social' ? '#4C7A52' : (mainGender==='남' ? '#c25b8a' : '#3a5f8f');
-    peopleSvg = pixelPerson(t.outfit, pose, mainGender, 82) + pixelPerson(compOutfit, 'idle', compGender, 126);
-  } else {
-    peopleSvg = pixelPerson(t.outfit, pose, mainGender, 100);
-  }
   return `<div class="illus-card${sizeClass}">
-    <svg viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice" class="illus-svg" shape-rendering="crispEdges">${isoRoom(t)}${propFn(38, t.prop)}${peopleSvg}</svg>
+    <img class="illus-img" src="assets/art/${art}.webp" alt="" width="${EVT_ART_W}" height="${EVT_ART_H}" loading="lazy" decoding="async">
     <div class="illus-emoji">${emoji}</div>
   </div>`;
 }

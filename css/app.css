@@ -270,14 +270,14 @@
   }
   .owned-asset-row button:active{transform:translateY(2px); box-shadow:0 0 0 #2b2118;}
 
-  /* ===== illustration card : pixel diorama ===== */
+  /* ===== illustration card : Higgsfield 2D illustration (640×270, CLS 0) ===== */
   .illus-card{
-    position:relative; width:100%; height:118px; border-radius:9px;
+    position:relative; width:100%; aspect-ratio:640 / 270; border-radius:9px;
     overflow:hidden; margin-bottom:10px;
     box-shadow:inset 0 0 0 2px #2b21182e, 3px 3px 0 #00000020;
     background:#efe0c0;
   }
-  .illus-svg{ position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+  .illus-img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; display:block; }
   .illus-emoji{
     position:absolute; top:8px; right:8px; z-index:3;
     width:32px; height:32px; border-radius:8px;
@@ -286,9 +286,8 @@
     font-size:18px; line-height:1; transform:rotate(-7deg);
     box-shadow:2px 2px 0 #00000030;
   }
-  .illus-card.small{ height:78px; margin-bottom:6px; }
+  .illus-card.small{ width:150px; margin-bottom:6px; }
   .illus-card.small .illus-emoji{ width:24px; height:24px; font-size:13px; top:6px; right:6px; border-width:1.5px; }
-  .illus-card.log{ height:220px; margin-bottom:12px; }
   .illus-card.log .illus-emoji{ width:40px; height:40px; font-size:22px; top:10px; right:10px; }
 
   .entry.tax{border-left:4px solid #7a6a55;}
@@ -736,5 +735,5 @@
 /* log illustration cards: hidden in the log feed — the Phaser canvas above is the single stage
    (old DOM room/character illustrations duplicated it and showed up clipped under the canvas) */
 .log-feed .illus-card{ display:none; }
-.illus-card.log{ height:132px; margin-bottom:8px; }
+.illus-card.log{ margin-bottom:8px; }
 .illus-card.log .illus-emoji{ width:30px; height:30px; font-size:16px; top:6px; right:6px; border-width:1.5px; }

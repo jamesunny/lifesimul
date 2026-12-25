@@ -98,6 +98,50 @@ with sync_playwright() as p:
     smart1 = pg.evaluate("() => window.LifeGame.S.stats.smart")
     check('study raises 지능', smart1 > smart0, f'{smart0} -> {smart1}')
     check('AP consumed', pg.inner_text('#apCount').strip() == '3/4', pg.inner_text('#apCount'))
+
+    # ---- 이벤트 팝업 : Higgsfield 2D 일러스트(evt-*.webp) 적용, 옛 벡터 SVG 0건 ----
+    for _ in range(14):
+        pg.evaluate("() => { if (typeof maybeRandomEvent === 'function') maybeRandomEvent(); }")
+        pg.wait_for_timeout(110)
+        if pg.is_visible('#sheetBackdrop'):
+            break
+    check('event popup opens (예상치 못한 일)', pg.is_visible('#sheetBackdrop'))
+    pg.wait_for_timeout(400)
+    ev = pg.evaluate("""() => {
+      const card = document.querySelector('#sheetContent .illus-card');
+      const img = card ? card.querySelector('img.illus-img') : null;
+      const r = card ? card.getBoundingClientRect() : null;
+      return {
+        src: img ? img.getAttribute('src') : '', natW: img ? img.naturalWidth : 0, natH: img ? img.naturalHeight : 0,
+        complete: img ? img.complete : false, decoding: img ? img.decoding : '', loading: img ? img.getAttribute('loading') : '',
+        cardW: r ? Math.round(r.width) : 0, cardH: r ? Math.round(r.height) : 0,
+        svgInDoc: document.querySelectorAll('svg').length,
+        dataSvgImgs: Array.from(document.images).filter(i => (i.getAttribute('src') || '').startsWith('data:image/svg')).length,
+        htmlHasSvgText: document.documentElement.innerHTML.includes('<svg') || document.documentElement.innerHTML.includes('data:image/svg')
+      };
+    }""")
+    check('event popup illus-card is a Higgsfield evt-*.webp <img>', ev['src'].startswith('assets/art/evt-') and ev['src'].endswith('.webp'), ev['src'])
+    check('event popup illustration loaded (naturalWidth > 0)', ev['complete'] and ev['natW'] == 640 and ev['natH'] == 270, f"{ev['natW']}x{ev['natH']}")
+    check('event popup illustration is lazy+async', ev['loading'] == 'lazy' and ev['decoding'] == 'async', ev)
+    check('event popup card fixed aspect ratio 640:270 (CLS 0)', ev['cardW'] > 0 and abs(ev['cardH'] - ev['cardW'] * 270 / 640) <= 2, f"{ev['cardW']}x{ev['cardH']}")
+    check('zero vector SVG anywhere on page (popup open)', ev['svgInDoc'] == 0 and ev['dataSvgImgs'] == 0 and not ev['htmlHasSvgText'], ev)
+    pg.screenshot(path=os.path.join(OUT, 'lifesimul-event-art-fixed.png'))
+    pg.evaluate("() => { document.getElementById('sheetBackdrop').classList.remove('show'); }")
+    pg.wait_for_timeout(150)
+
+    art_map = pg.evaluate("""() => {
+      const cats = ['weather','money','health','work','social','danger','love','family','business','property','car','pet','baby','wedding','death','diagnosis','promotion','lottery','danger2','generic','study','exercise','game','rest','selfcare','counsel','hobby','trip','party','parttime','school'];
+      const out = {};
+      for (const c of cats) { const h = illustrationCard(c, 'x'); const m = h.match(/assets\\/art\\/(evt-[a-z0-9-]+)\\.webp/); out[c] = (m && h.indexOf('<svg') === -1) ? m[1] : null; }
+      return out;
+    }""")
+    missing_cats = [c for c, v in art_map.items() if not v]
+    check('all 31 illustration categories map to evt-*.webp', not missing_cats, missing_cats)
+    evt_files = sorted(set(v for v in art_map.values() if v))
+    evt_load = pg.evaluate("""async (files) => { const res = {}; await Promise.all(files.map(f => new Promise(resolve => { const im = new Image(); im.onload = () => { res[f] = im.naturalWidth + 'x' + im.naturalHeight; resolve(); }; im.onerror = () => { res[f] = 'ERR'; resolve(); }; im.src = 'assets/art/' + f + '.webp'; }))); return res; }""", evt_files)
+    bad_evt = {k: v for k, v in evt_load.items() if v == 'ERR' or not v.startswith('640x270')}
+    check('all evt-*.webp illustrations load at 640x270', not bad_evt, bad_evt)
+
     # 중복 옛 DOM 방/캐릭터 일러스트가 로그에 남지 않아야 한다
     check('log feed has no legacy illus-card', pg.locator('#logFeed .illus-card').count() == 0, pg.locator('#logFeed .illus-card').count())
     geo = pg.evaluate("""() => { const h=document.getElementById('header').getBoundingClientRect(); const w=document.getElementById('achToastWrap').getBoundingClientRect(); const lf=document.getElementById('logFeed').getBoundingClientRect(); const sw=document.getElementById('stageWindow').getBoundingClientRect(); return {headerBottom: Math.round(h.bottom), wrapTop: Math.round(w.top), logTop: Math.round(lf.top), stageBottom: Math.round(sw.bottom)}; }""")

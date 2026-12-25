@@ -276,13 +276,92 @@ function updateBirthPreview(){
     el.innerHTML = '🎲 지금 이 순간 태어나는 아기들의 <b>실제 출생 비율</b>로 출생 국가·도시·가정 형편이 정해져요.';
   }
 }
+
+/* ---- 출생 나라 고르기 : 인기 나라 + 86개국 전체 목록(가나다순) + 검색 ---- */
+const POPULAR_COUNTRY_CODES = ['KOR','USA','JPN','CHN','GBR','FRA','DEU','CAN','AUS','ITA','ESP','BRA','IND','VNM','THA','EGY'];
+const COUNTRY_ALIASES = {
+  KOR: ['한국','코리아'], USA: ['아메리카','america'], GBR: ['잉글랜드','uk','britain'],
+  PRK: ['북한'], TUR: ['터키'], CZE: ['체크'],
+};
+let countryQuery = '';
+function birthCountryList(){
+  return COUNTRIES.filter(c=>c.code!=='ROW').slice().sort((a,b)=>a.ko.localeCompare(b.ko, 'ko'));
+}
+function syncBirthCountryUI(){
+  const sel = document.getElementById('birthCountrySelect');
+  const c = COUNTRY_BY_CODE[sel && sel.value] || COUNTRY_BY_CODE['KOR'];
+  const f = document.getElementById('birthCountryBtnFlag');
+  const n = document.getElementById('birthCountryBtnName');
+  const e = document.getElementById('birthCountryBtnEn');
+  if(f) f.textContent = flagOf(c.code);
+  if(n) n.textContent = c.ko;
+  if(e) e.textContent = c.en;
+}
+function onBirthCountryChange(){ syncBirthCountryUI(); updateBirthPreview(); Sound.click(); }
+function setBirthCountry(code){
+  const sel = document.getElementById('birthCountrySelect');
+  if(!sel || !COUNTRY_BY_CODE[code] || code==='ROW') return;
+  sel.value = code;
+  syncBirthCountryUI();
+  updateBirthPreview();
+}
+function countryMatches(c, q){
+  if(!q) return true;
+  const aliases = COUNTRY_ALIASES[c.code] || [];
+  return c.ko.toLowerCase().includes(q) || c.en.toLowerCase().includes(q) || c.code.toLowerCase().includes(q) || aliases.some(a=>a.toLowerCase().includes(q));
+}
+function openCountryPicker(){
+  Sound.click();
+  countryQuery = '';
+  setSheetCloseable(true);
+  document.getElementById('sheetContent').innerHTML = `
+    <h3>🌍 태어날 나라 고르기</h3>
+    <div class="sheet-desc">86개 나라 중에서 고르면 그 나라의 도시 또는 시골로 태어나요. 도시·시골과 가정 형편은 통계대로 정해집니다.</div>
+    <input class="country-search" id="countrySearchInput" type="search" inputmode="search" autocomplete="off" placeholder="나라 이름 검색 (예: 일본, Japan)" oninput="onCountrySearch(this.value)" aria-label="나라 이름 검색">
+    <div id="countryPickerResults"></div>`;
+  fillCountryPickerResults();
+  document.getElementById('sheetBackdrop').classList.add('show');
+}
+function fillCountryPickerResults(){
+  const res = document.getElementById('countryPickerResults');
+  if(!res) return;
+  const sel = document.getElementById('birthCountrySelect');
+  const cur = sel ? sel.value : 'KOR';
+  const q = countryQuery.trim().toLowerCase();
+  const all = birthCountryList().filter(c=>countryMatches(c, q));
+  let html = '';
+  if(!q){
+    const popular = POPULAR_COUNTRY_CODES.map(code=>COUNTRY_BY_CODE[code]).filter(Boolean);
+    html += `<div class="country-pop-title">⭐ 인기 나라</div><div class="country-chips">` +
+      popular.map(c=>`<button type="button" class="country-chip${c.code===cur?' selected':''}" data-code="${c.code}" onclick="pickCountry('${c.code}')">${flagOf(c.code)} ${c.ko}</button>`).join('') +
+      `</div>`;
+  }
+  html += `<div class="country-pop-title">전체 나라 <span class="cp-count">${all.length}개</span></div>`;
+  if(all.length){
+    html += '<div class="country-list" id="countryList">' + all.map(c=>
+      `<button type="button" class="country-row${c.code===cur?' selected':''}" data-code="${c.code}" onclick="pickCountry('${c.code}')">` +
+      `<span class="cr-flag">${flagOf(c.code)}</span><span class="cr-name">${c.ko}</span><span class="cr-en">${c.en}</span><span class="cr-check">${c.code===cur?'✓':''}</span></button>`
+    ).join('') + '</div>';
+  } else {
+    html += '<div class="country-empty">검색 결과가 없어요. 다른 이름으로 찾아보세요.</div>';
+  }
+  res.innerHTML = html;
+}
+function onCountrySearch(v){ countryQuery = v || ''; fillCountryPickerResults(); }
+function pickCountry(code){
+  setBirthCountry(code);
+  Sound.click();
+  closeSheet();
+}
+function closeCountryPicker(){ closeSheet(); }
+
 function initBirthPicker(){
   const sel = document.getElementById('birthCountrySelect');
   if(!sel) return;
-  const list = COUNTRIES.filter(c=>c.code!=='ROW').slice().sort((a,b)=> a.code==='KOR' ? -1 : b.code==='KOR' ? 1 : a.ko.localeCompare(b.ko, 'ko'));
+  const list = birthCountryList();
   sel.innerHTML = list.map(c=>`<option value="${c.code}">${flagOf(c.code)} ${c.ko}</option>`).join('');
   sel.value = 'KOR';
-  sel.onchange = () => { updateBirthPreview(); Sound.click(); };
+  syncBirthCountryUI();
   updateBirthPreview();
   const mv = document.getElementById('birthMap');
   if(mv) drawBirthMap(mv, drawBirthOrigin({mode:'choose', code:'KOR'}));
@@ -311,7 +390,7 @@ function showBirthReveal(b){
       <div><small>1인당 소득</small><b>$${Math.round(b.gdp).toLocaleString()}</b></div>
       <div><small>출생 비중</small><b>${b.birthShare.toFixed(1)}% · ${b.birthRank}위</b></div>
     </div>`;
-  document.getElementById('birthNote').textContent = `전 세계 출생아의 ${b.birthShare.toFixed(1)}%가 이 나라에서 태어나요.`;
+  document.getElementById('birthNote').textContent = (b.chosen ? '직접 고른 나라예요 · ' : '') + `전 세계 출생아의 ${b.birthShare.toFixed(1)}%가 이 나라에서 태어나요.`;
   const mapCv = document.getElementById('birthMap');
   if(mapCv){ mapCv.style.width = '100%'; drawBirthMap(mapCv, b); requestAnimationFrame(()=>drawBirthMap(mapCv, b)); }
   document.getElementById('introScreen').classList.add('hide');
@@ -2202,6 +2281,8 @@ function restartGame(){
   document.getElementById('endingScreen').classList.add('hide');
   document.getElementById('birthScreen').classList.add('hide');
   document.getElementById('introScreen').classList.remove('hide');
+  document.getElementById('introScreen').scrollTop = 0;
+  countryQuery = '';
   document.getElementById('logFeed').innerHTML = '';
   document.getElementById('nameInput').value = '';
   document.getElementById('header').style.display='none';
@@ -2221,6 +2302,8 @@ window.LifeGame = {
   get pendingBirth(){ return pendingBirth; },
   startGame, enterLifeWithBirth, showBirthReveal, beginLife,
   selectBirthMode, selectGender, selectTalent,
+  openCountryPicker, pickCountry, setBirthCountry, closeCountryPicker,
   nextYear, openSheet, closeSheet, doDeath, showEnding, restartGame,
   get birthMode(){ return birthMode; },
+  get birthCountryCode(){ const s = document.getElementById('birthCountrySelect'); return s ? s.value : null; },
 };

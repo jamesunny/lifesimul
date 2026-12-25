@@ -149,26 +149,53 @@ def run_mobile(browser):
     check('birth picker defaults to random statistics', 'selected' in page.get_attribute('#birthRandom', 'class'))
     check('birth preview (random) mentions 출생', '출생' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:50])
 
-    # 직접 고르기 → 국가 선택 (국가 select 와 출생 공개 제목의 id 충돌 확인용: select 는 #birthCountrySelect)
+    # 직접 고르기 → 나라 고르기 시트(인기 나라 + 86개국 가나다순 목록 + 검색)
     page.click('#birthChoose')
     page.wait_for_timeout(150)
-    check('choose mode reveals country select', page.is_visible('#birthCountrySelect'))
-    page.select_option('#birthCountrySelect', 'KOR')
-    page.wait_for_timeout(150)
+    check('choose mode reveals country picker button', page.is_visible('#birthCountryBtn'), page.inner_text('#birthCountryBtnName'))
+    check('country picker button defaults to 대한민국', page.inner_text('#birthCountryBtnName').strip() == '대한민국', page.inner_text('#birthCountryBtnName'))
+    page.click('#birthCountryBtn')
+    page.wait_for_timeout(300)
+    check('country picker sheet opens', page.is_visible('#sheetBackdrop'))
+    check('country sheet lists all 86 countries', page.locator('#countryList .country-row').count() == 86, page.locator('#countryList .country-row').count())
+    check('country sheet has popular chips', page.locator('.country-chips .country-chip').count() >= 12, page.locator('.country-chips .country-chip').count())
+    first_row = page.locator('#countryList .country-row').first.inner_text()
+    check('country list is sorted 가나다 (first is 가나)', '가나' in first_row, first_row.replace('\n', ' '))
+    page.locator('.country-chip[data-code="KOR"]').click()
+    page.wait_for_timeout(250)
+    check('picking a popular chip closes sheet', not page.is_visible('#sheetBackdrop'))
     check('choose preview shows 대한민국', '대한민국' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-intro.png'))
 
-    # 인트로: 이름/성별/재능 선택
+    # 검색으로 나라 찾기: 일본
     page.fill('#nameInput', '박여권')
+    page.click('#birthCountryBtn')
+    page.wait_for_timeout(250)
+    page.fill('#countrySearchInput', '일본')
+    page.wait_for_timeout(250)
+    check('search narrows list to 일본', page.locator('#countryList .country-row').count() == 1 and '일본' in page.locator('#countryList .country-row').first.inner_text(), page.locator('#countryList .country-row').count())
+    page.locator('#countryList .country-row[data-code="JPN"]').click()
+    page.wait_for_timeout(250)
+    check('country button shows 일본 after search pick', page.inner_text('#birthCountryBtnName').strip() == '일본', page.inner_text('#birthCountryBtnName'))
+    check('choose preview shows 일본', '일본' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
+    check('hidden country select stays in sync (JPN)', page.eval_on_selector('#birthCountrySelect', 'e => e.value') == 'JPN')
+    check('hidden country select has 86 options', page.eval_on_selector('#birthCountrySelect', 'e => e.options.length') == 86)
+
+    # 인트로: 이름/성별/재능 선택
     page.click('#genderF')
     check('gender female selected', 'selected' in page.get_attribute('#genderF', 'class'))
     page.click('.talent-btn[data-t="학업"]')
     check('talent study selected', 'selected' in page.get_attribute('.talent-btn[data-t="학업"]', 'class'))
 
-    # 외국 출생 검증: 직접 고르기로 이집트 선택 후 시작 → 출생 공개 화면 제목이 '이집트'여야 한다
-    page.select_option('#birthCountrySelect', 'EGY')
-    page.wait_for_timeout(150)
+    # 외국 출생 검증: 검색으로 이집트 선택 후 시작 → 출생 공개 화면 제목이 '이집트'여야 한다
+    page.click('#birthCountryBtn')
+    page.wait_for_timeout(250)
+    page.fill('#countrySearchInput', '이집트')
+    page.wait_for_timeout(250)
+    page.locator('#countryList .country-row[data-code="EGY"]').click()
+    page.wait_for_timeout(250)
     check('choose preview shows 이집트', '이집트' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-country-select.png'))
     page.click('#introScreen .start-btn')
     page.wait_for_timeout(700)
     check('birth reveal screen visible', page.is_visible('#birthScreen'))
@@ -179,6 +206,7 @@ def run_mobile(browser):
     check('birth reveal flag matches country (🇪🇬)', page.inner_text('#birthFlag').strip() == '🇪🇬', page.inner_text('#birthFlag').strip())
     check('birth reveal city is Egyptian (카이로/알렉산드리아/기자/룩소르)', any(x in city for x in ('카이로', '알렉산드리아', '기자', '룩소르')), city)
     check('birth reveal shows a city / urban flag', len(city) > 1, city)
+    check('birth reveal note marks chosen country', '직접 고른 나라' in page.inner_text('#birthNote'), page.inner_text('#birthNote'))
     facts = page.inner_text('#birthFacts')
     check('birth facts show 가정 형편 + 기대수명', ('가정 형편' in facts) and ('기대수명' in facts), facts.replace('\n', ' ')[:80])
     map_px = page.evaluate("() => { const c=document.getElementById('birthMap'); const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let n=0; for (let i=3;i<d.length;i+=40) if (d[i]>10) n++; return n; }")
@@ -354,6 +382,63 @@ def run_mobile(browser):
     ctx.close()
 
 
+COUNTRY_CASES = [
+    ('KOR', '대한민국', '한국', '🇰🇷', ('서울', '부산', '인천', '대구', '제주')),
+    ('JPN', '일본', '일본', '🇯🇵', ('도쿄', '오사카', '교토', '삿포로')),
+    ('USA', '미국', '미국', '🇺🇸', ('뉴욕', '로스앤젤레스', '시카고', '휴스턴', '시애틀')),
+    ('EGY', '이집트', '이집트', '🇪🇬', ('카이로', '알렉산드리아', '기자', '룩소르')),
+]
+
+
+def run_country_select(browser):
+    """시작 화면에서 나라를 직접 선택(대한민국·일본·미국·이집트)해 시작하면
+    실제로 그 나라·도시로 태어나 8살부터 플레이가 이어지는지 나라마다 전 과정 검증."""
+    for code, ko, query, flag, cities in COUNTRY_CASES:
+        errors, console_err = [], []
+        ctx = browser.new_context(viewport={'width': 390, 'height': 844}, locale='ko-KR', is_mobile=True, has_touch=True, device_scale_factor=2)
+        page = ctx.new_page()
+        page.on('pageerror', lambda e: errors.append('pageerror: ' + str(e)))
+        page.on('console', lambda m: console_err.append(m.text) if m.type == 'error' else None)
+        page.goto(URL, wait_until='load')
+        page.wait_for_timeout(1700)
+        page.click('#titleScreen')
+        page.wait_for_timeout(350)
+        check(f'country {code}: intro visible', page.is_visible('#introScreen'))
+        page.click('#birthChoose')
+        page.wait_for_timeout(150)
+        page.click('#birthCountryBtn')
+        page.wait_for_timeout(280)
+        check(f'country {code}: picker sheet opens with 86 rows', page.is_visible('#sheetBackdrop') and page.locator('#countryList .country-row').count() == 86, page.locator('#countryList .country-row').count())
+        page.fill('#countrySearchInput', query)
+        page.wait_for_timeout(250)
+        row = page.locator(f'#countryList .country-row[data-code="{code}"]')
+        check(f'country {code}: search "{query}" finds {ko}', row.count() == 1, page.locator('#countryList .country-row').count())
+        row.click()
+        page.wait_for_timeout(250)
+        check(f'country {code}: button shows {ko}', page.inner_text('#birthCountryBtnName').strip() == ko, page.inner_text('#birthCountryBtnName'))
+        check(f'country {code}: preview shows {ko} + stats', ko in page.inner_text('#birthPreview') and '기대수명' in page.inner_text('#birthPreview'), page.inner_text('#birthPreview')[:60])
+        page.fill('#nameInput', '박여권')
+        page.click('#introScreen .start-btn')
+        page.wait_for_timeout(700)
+        check(f'country {code}: birth reveal visible', page.is_visible('#birthScreen'))
+        shown = page.inner_text('#birthCountry').strip()
+        shown_city = page.inner_text('#birthCity').strip()
+        check(f'country {code}: born in {ko}', shown == ko, shown)
+        check(f'country {code}: flag {flag}', page.inner_text('#birthFlag').strip() == flag, page.inner_text('#birthFlag').strip())
+        check(f'country {code}: city is in {ko} ({shown_city[:12]})', any(x in shown_city for x in cities), shown_city)
+        check(f'country {code}: reveal marks chosen country', '직접 고른 나라' in page.inner_text('#birthNote'), page.inner_text('#birthNote'))
+        page.click('#btnBirthGo')
+        page.wait_for_timeout(1500)
+        check(f'country {code}: play starts at age 8', page.is_visible('#header') and page.inner_text('#ageBadge').replace('\n', '').replace(' ', '').startswith('8'), page.inner_text('#ageBadge').replace('\n', ' '))
+        check(f'country {code}: header birthplace shows {ko}·city', ko in page.inner_text('#birthLabel') and any(x in page.inner_text('#birthLabel') for x in cities), page.inner_text('#birthLabel'))
+        first_log = page.locator('#logFeed .entry .txt').nth(0).inner_text()
+        check(f'country {code}: first log line is born in {ko}', ko in first_log and '에서 태어났다' in first_log, first_log)
+        st = page.evaluate(JS_STATE)
+        check(f'country {code}: state.birth.code == {code}', bool(st['birth']) and st['birth']['code'] == code, (st['birth'] or {}).get('code'))
+        check(f'country {code}: zero page/console errors', len(errors) == 0 and len(console_err) == 0, (errors + console_err)[:3])
+        ctx.close()
+
+
 def run_mobile_safari_short(browser):
     """iOS Safari 주소창·하단 플로팅 바가 떠 있는 실제 가용 높이 390×660 검증.
     헤더·무대·로그·하단 도크가 한 화면에 들어오고, 행동 4버튼·'다음 해로 넘어가기'·
@@ -376,11 +461,37 @@ def run_mobile_safari_short(browser):
     check('short660: intro screen visible', page.is_visible('#introScreen'))
     h = hit_ok(page, '#introScreen .start-btn')
     check('short660: intro start button fully visible & clickable', h['ok'], h)
+    h = hit_ok(page, '#birthChoose')
+    check('short660: 나라 직접 고르기 button visible & clickable', h['ok'], h)
+    # 390×660에서도 나라 직접 고르기 → 시트 검색 → 선택이 스크롤 없이 눌린다
+    page.click('#birthChoose')
+    page.wait_for_timeout(200)
+    h = hit_ok(page, '#birthCountryBtn')
+    check('short660: country picker button fully visible & clickable', h['ok'], h)
+    page.click('#birthCountryBtn')
+    page.wait_for_timeout(300)
+    check('short660: country picker sheet opens', page.is_visible('#sheetBackdrop'))
+    shs = page.evaluate("""() => { const s=document.getElementById('sheetBody').getBoundingClientRect(); const inp=document.getElementById('countrySearchInput').getBoundingClientRect(); const x=document.getElementById('sheetCloseX').getBoundingClientRect(); return {vh: innerHeight, top: Math.round(s.top), bottom: Math.round(s.bottom), inpBottom: Math.round(inp.bottom), closeBottom: Math.round(x.bottom)}; }""")
+    check('short660: country sheet sits inside viewport with search reachable', shs['bottom'] <= shs['vh'] and shs['inpBottom'] <= shs['vh'] and shs['closeBottom'] <= shs['vh'], shs)
+    page.fill('#countrySearchInput', '일본')
+    page.wait_for_timeout(250)
+    row = page.locator('#countryList .country-row[data-code="JPN"]')
+    check('short660: search finds 일본 row', row.count() == 1, page.locator('#countryList .country-row').count())
+    h = hit_ok(page, '#countryList .country-row[data-code="JPN"]')
+    check('short660: 일본 row reachable & clickable', h['ok'], h)
+    row.click()
+    page.wait_for_timeout(250)
+    check('short660: country button shows 일본', page.inner_text('#birthCountryBtnName').strip() == '일본', page.inner_text('#birthCountryBtnName'))
+    check('short660: intro still fits without scrolling after choosing', page.evaluate('() => { const s=document.getElementById("introScreen"); return s.scrollHeight - s.clientHeight <= 2; }'), page.evaluate('() => { const s=document.getElementById("introScreen"); return s.scrollHeight - s.clientHeight; }'))
+    h = hit_ok(page, '#introScreen .start-btn')
+    check('short660: intro start button still visible & clickable after choosing', h['ok'], h)
     page.fill('#nameInput', '박여권')
     page.click('#genderF')
+    page.screenshot(path=os.path.join(OUT, 'lifesimul-safari-660-country.png'))
     page.click('#introScreen .start-btn')
     page.wait_for_timeout(700)
     check('short660: birth reveal screen visible', page.is_visible('#birthScreen'))
+    check('short660: birth reveal country is chosen 일본', page.inner_text('#birthCountry').strip() == '일본', page.inner_text('#birthCountry'))
     h = hit_ok(page, '#btnBirthGo')
     check('short660: birth reveal start button fully visible & clickable', h['ok'], h)
     page.screenshot(path=os.path.join(OUT, 'lifesimul-safari-660-birth.png'))
@@ -479,6 +590,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         run_mobile(browser)
+        run_country_select(browser)
         run_mobile_safari_short(browser)
         run_desktop(browser)
         browser.close()

@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>인생여권 — 나의 인생 시뮬레이션</title>
-  <meta name="description" content="인생여권 — 어디서 태어나는지부터 삶의 끝까지. 실제 출생 통계로 출생지·도시·가정 형편이 정해지는 모바일 인생 시뮬레이션. 공부·취업·연애·결혼·출산·창업·투자까지.">
+  <meta name="description" content="인생여권 — 어디서 태어나는지부터 삶의 끝까지. 태어날 나라를 직접 고르거나 실제 출생 통계에 맡겨 출생지·도시·가정 형편이 정해지는 모바일 인생 시뮬레이션. 공부·취업·연애·결혼·출산·창업·투자까지.">
   <meta name="theme-color" content="#2b2118">
   <meta property="og:site_name" content="인생여권">
   <meta property="og:title" content="인생여권 — 나의 인생 시뮬레이션">
-  <meta property="og:description" content="어디서 태어날지는 고를 수 없습니다. 실제 출생 통계로 정해진 첫 여권 도장을 받고, 8살부터 한 사람의 인생을 살아 보세요.">
+  <meta property="og:description" content="태어날 나라를 직접 고르거나 실제 출생 통계에 맡겨 보세요. 첫 여권 도장을 받고, 8살부터 한 사람의 인생을 살아 보세요.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://lifesimul.vercel.app/">
   <meta property="og:image" content="https://lifesimul.vercel.app/assets/art/og.webp">
@@ -51,10 +51,26 @@
         <div class="intro-mini">나의 인생 시뮬레이션</div>
       </div>
     </div>
-    <div class="intro-sub">8살, 초등학생이 되는 순간부터 당신의 인생을 채워보세요.<br>태어날 곳은 실제 출생 통계가 정해 줍니다.</div>
+    <div class="intro-sub">8살, 초등학생이 되는 순간부터 당신의 인생을 채워보세요.<br>태어날 나라는 직접 고르거나 실제 출생 통계로 정해집니다.</div>
 
     <div class="field-label">이름</div>
     <input class="name-input" id="nameInput" maxlength="8" placeholder="예: 김연우">
+
+    <div class="field-label">🌍 어디서 태어날까요?</div>
+    <div class="gender-row">
+      <div class="gender-btn selected" id="birthRandom" onclick="selectBirthMode('random')">🎲 출생 통계로 뽑기</div>
+      <div class="gender-btn" id="birthChoose" onclick="selectBirthMode('choose')">📍 나라 직접 고르기</div>
+    </div>
+    <div class="birth-pick hide" id="birthPickWrap">
+      <select class="sr-only" id="birthCountrySelect" aria-label="출생 국가 선택" onchange="onBirthCountryChange()"></select>
+      <button type="button" class="country-select-btn" id="birthCountryBtn" onclick="openCountryPicker()" aria-label="출생 국가 바꾸기">
+        <span class="csb-flag" id="birthCountryBtnFlag">🇰🇷</span>
+        <span class="csb-name" id="birthCountryBtnName">대한민국</span>
+        <span class="csb-en" id="birthCountryBtnEn">South Korea</span>
+        <span class="csb-change">변경 ▾</span>
+      </button>
+    </div>
+    <div class="birth-preview" id="birthPreview"></div>
 
     <div class="field-label">성별</div>
     <div class="gender-row">
@@ -69,16 +85,6 @@
       <div class="gender-btn talent-btn" data-t="학업" onclick="selectTalent('학업')" style="flex:1 1 42%;">📚 학업</div>
       <div class="gender-btn talent-btn" data-t="사교성" onclick="selectTalent('사교성')" style="flex:1 1 42%;">😄 사교성</div>
     </div>
-
-    <div class="field-label">🌍 어디서 태어날까요?</div>
-    <div class="gender-row">
-      <div class="gender-btn selected" id="birthRandom" onclick="selectBirthMode('random')">🎲 출생 통계로 뽑기</div>
-      <div class="gender-btn" id="birthChoose" onclick="selectBirthMode('choose')">📍 직접 고르기</div>
-    </div>
-    <div class="birth-pick hide" id="birthPickWrap">
-      <select class="country-select" id="birthCountrySelect" aria-label="출생 국가 선택"></select>
-    </div>
-    <div class="birth-preview" id="birthPreview"></div>
 
     <button class="start-btn" onclick="startGame()">인생 시작하기 →</button>
   </section>

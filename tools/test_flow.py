@@ -157,7 +157,13 @@ def run_mobile(browser):
 
     # ---- 배포 번들 : 난독화된 js/*.js 를 로드(src/js/ 원본은 페이지가 직접 로드하지 않음) ----
     srcs = page.evaluate("() => Array.from(document.scripts).map(s => s.getAttribute('src')).filter(Boolean)")
-    check('page loads scripts only from js/ and vendor/ (src/js not loaded)', any(s == 'js/game.js' for s in srcs) and all(s.startswith('js/') or s.startswith('vendor/') for s in srcs), srcs)
+    ga_src = 'https://www.googletagmanager.com/gtag/js?id=G-5NQQ7HT6NN'
+    check('page loads scripts only from js/, vendor/ and GA4 gtag (src/js not loaded)', any(s == 'js/game.js' for s in srcs) and all(s.startswith('js/') or s.startswith('vendor/') or s == ga_src for s in srcs), srcs)
+    check('GA4 gtag script loaded (G-5NQQ7HT6NN)', srcs.count(ga_src) == 1, [s for s in srcs if s.startswith('http')])
+    ga_cfg = page.evaluate("() => (window.dataLayer || []).map(a => Array.from(a)).filter(a => a[0] === 'config').map(a => a[1])")
+    check('GA4 configured with measurement ID G-5NQQ7HT6NN', 'G-5NQQ7HT6NN' in ga_cfg, ga_cfg)
+    ga_gate = page.evaluate("""async () => { const t = await (await fetch('index.html')).text(); const head = t.slice(0, t.indexOf('</head>')); return { id: head.indexOf(\"gtag('config','G-5NQQ7HT6NN')\") >= 0, gate: head.indexOf(\"location.protocol==='file:'\") >= 0 && head.indexOf(\"location.protocol==='capacitor:'\") >= 0 && head.indexOf('window.Capacitor.isNativePlatform') >= 0 }; }""")
+    check('GA4 snippet in <head> with web-only gate (file:/capacitor:/Capacitor.isNativePlatform)', ga_gate['id'] and ga_gate['gate'], ga_gate)
     bundle = page.evaluate("""async () => { const r = await fetch('js/game.js'); const t = await r.text(); return {len: t.length, banner: t.indexOf('인생여권 배포용 번들') >= 0, hex: /_0x[0-9a-f]{3,}/.test(t)}; }""")
     check('js/game.js served is the obfuscated bundle (src/js preserved separately)', bundle['banner'] and bundle['hex'], bundle)
     check('obfuscated game bundle stays lean (< 400KB)', 0 < bundle['len'] < 400 * 1024, bundle['len'])

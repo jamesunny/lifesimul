@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""인생여권(lifesimul) 라이브 스모크 테스트 — 배포된 URL 을 모바일 세로뷰(390×844) + iOS Safari 하단바 가용 높이(390×660)로 확인.
+"""인생항로(lifesimul) 라이브 스모크 테스트 — 배포된 URL 을 모바일 세로뷰(390×844) + iOS Safari 하단바 가용 높이(390×660)로 확인.
 
-사용법: python3 tools/test_live.py https://lifesimul.vercel.app/ [name]
+사용법: python3 tools/test_live.py <배포 주소> [name]
   · 타이틀 → 인트로 → 출생지 공개 → 8살부터 플레이 → 활동/다음 해
   · Phaser 3 캔버스 · 아트 이미지(200 OK, naturalWidth > 0) · 콘솔 에러 0
   · 스크린샷: downloads/lifesimul-passport-home.png, downloads/lifesimul-passport-play.png
@@ -16,7 +16,7 @@ if os.path.isdir(_VL):
 
 from playwright.sync_api import sync_playwright
 
-url = sys.argv[1] if len(sys.argv) > 1 else 'https://lifesimul.vercel.app/'
+url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8000/'
 OUT = os.environ.get('SHOT_DIR', '/workspace/downloads')
 os.makedirs(OUT, exist_ok=True)
 fails = []
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.goto(url, wait_until='load')
     pg.wait_for_timeout(2600)
 
-    check('title', '인생여권' in pg.title(), pg.title())
+    check('title', '인생항로' in pg.title(), pg.title())
     check('title screen visible', pg.is_visible('#titleScreen'))
     check('hero art loaded', pg.eval_on_selector('.title-bg', 'e => e.complete && e.naturalWidth > 0'), pg.eval_on_selector('.title-bg', 'e => e.naturalWidth'))
     check('Phaser booted', pg.evaluate("() => !!(window.__phaserGame && window.__phaserGame.canvas)"))

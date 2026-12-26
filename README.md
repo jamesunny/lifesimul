@@ -1,10 +1,9 @@
-# 인생여권 · 나의 인생 시뮬레이션 (Life Passport)
+# 인생항로 · 나의 인생 시뮬레이션 (Life Voyage)
 
 어디서 태어나는지부터 삶의 끝까지 — **Phaser 3** 기반 모바일 세로뷰 인생 시뮬레이션.
 
-- 라이브 (Vercel): https://lifesimul.vercel.app/
-- 라이브 (GitHub Pages): https://jamesunny.github.io/lifesimul/
-- 저장소: https://github.com/jamesunny/lifesimul
+- 정적 웹 배포(Vercel·GitHub Pages)와 같은 폴더의 정적 파일로 바로 실행합니다. (실행: `index.html`를 정적 서버로 열면 됩니다.)
+- 개발 도구 사용 전 반드시 확인하세요.
 
 ## 게임 소개
 
@@ -17,7 +16,7 @@
 직접 고른 나라도 도시/시골과 가정 형편은 그 나라 통계 분포대로 정해집니다.
 
 ### 게임 시스템
-- **인생여권 헤더** — 이름·나이·생애 단계·출생지, 건강/행복/매력/지능, 현금, 총자산(현금+부동산+차량+주식+수집품), ⚡ 행동력
+- **인생항로 헤더** — 이름·나이·생애 단계·출생지, 건강/행복/매력/지능, 현금, 총자산(현금+부동산+차량+주식+수집품), ⚡ 행동력
 - **활동** — 공부·놀기·운동·특기·동아리·봉사·아르바이트·자격증·수학여행 (성인: 일·승진·자기계발·여행·취미·파티 등)
 - **건강** — 검진·병원·휴식·자기관리·헬스·상담·수술, 질병 진단/치료 분기
 - **관계** — 친구·반려동물·소개팅·연애·프로포즈·이별·이혼·아이 갖기
@@ -118,7 +117,7 @@ python3 -m http.server 8080
 
 ```bash
 python3 tools/test_flow.py                                # 로컬 E2E
-python3 tools/test_live.py https://lifesimul.vercel.app/   # 라이브 스모크
+python3 tools/test_live.py <배포주소>   # 라이브 스모크
 ```
 
 ## 라이선스

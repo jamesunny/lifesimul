@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 인생여권 — 배포용 JS 난독화(암호화) 빌드
+ * 인생항로 — 배포용 JS 난독화(암호화) 빌드
  *
  *   src/js/*.js  (읽기 쉬운 원본 소스, 보존)   ──javascript-obfuscator──▶   js/*.js  (배포되는 난독화 번들)
  *
@@ -83,7 +83,7 @@ for (const file of files) {
     inputFileName: `src/js/${file}`,
     sourceMap: false,
   });
-  const code = `/* 인생여권 배포용 번들 — 원본: src/js/${file} (javascript-obfuscator로 난독화됨). 직접 수정하지 말고 src/js/ 를 고친 뒤 npm run build:obf */\n` + result.getObfuscatedCode();
+  const code = `/* 인생항로 배포용 번들 — 원본: src/js/${file} (javascript-obfuscator로 난독화됨). 직접 수정하지 말고 src/js/ 를 고친 뒤 npm run build:obf */\n` + result.getObfuscatedCode();
   writeFileSync(outPath, code, 'utf8');
   const outBytes = Buffer.byteLength(code);
   totalOut += outBytes;

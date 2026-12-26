@@ -1,5 +1,5 @@
 // ============================================================================
-// 인생여권 · 세계 출생 데이터 (86개국 + 기타)
+// 인생항로 · 세계 출생 데이터 (86개국 + 기타)
 // 출처: UN WPP 2024, UN IGME, World Bank WDI, WHO GHE, UNESCO UIS, UNDP HDR, ILO,
 //       UNAIDS, UNODC, UNICEF, World Happiness Report 2024 (2023–24 어림값)
 // 필드: code, ko, en, region, lat, lon, pop(백만), births(백만/년), lifeM, lifeF,

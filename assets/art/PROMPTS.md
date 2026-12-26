@@ -1,4 +1,4 @@
-# 인생여권 아트 프롬프트 (Higgsfield · Nano Banana Unlimited)
+# 인생항로 아트 프롬프트 (Higgsfield · Nano Banana Unlimited)
 
 모든 이미지는 `higgsfield.ai` 의 **Nano Banana (무제한 모드)** 로 생성한 뒤 WebP (q80–82) 로 압축했습니다.
 텍스트·워터마크가 없는 원본 PNG 는 `/workspace/work/art-src/lifesimul/` 에 보관했습니다.

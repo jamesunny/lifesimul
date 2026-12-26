@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""인생여권(lifesimul) 로컬 E2E 검증 — Playwright (모바일 세로뷰 390×844 + iOS Safari 하단바 가용 높이 390×660 + 데스크톱 1320×900).
+"""인생항로(lifesimul) 로컬 E2E 검증 — Playwright (모바일 세로뷰 390×844 + iOS Safari 하단바 가용 높이 390×660 + 데스크톱 1320×900).
 
 검증 범위
   · 타이틀 → 인트로 → 출생지 결정(출생 통계/직접 선택) → 출생 공개 → 8살부터 플레이
@@ -128,10 +128,10 @@ def run_mobile(browser):
     page.wait_for_timeout(2200)
 
     # ---- 타이틀 화면 ----
-    check('title (ko)', '인생여권' in page.title() and ('인생시뮬레이션' in page.title() or '나의 인생 시뮬레이션' in page.title()), page.title())
+    check('title (ko)', '인생항로' in page.title() and ('인생시뮬레이션' in page.title() or '나의 인생 시뮬레이션' in page.title()), page.title())
     check('title screen visible', page.is_visible('#titleScreen'))
     check('hero art loaded (naturalWidth > 0)', page.eval_on_selector('.title-bg', 'e => e.naturalWidth > 0 && e.complete'), page.eval_on_selector('.title-bg', 'e => e.naturalWidth'))
-    check('apex title logo is 인생여권', page.inner_text('.title-logo').strip() == '인생여권', page.inner_text('.title-logo'))
+    check('apex title logo is 인생항로', page.inner_text('.title-logo').strip() == '인생항로', page.inner_text('.title-logo'))
     ov = page.evaluate('document.documentElement.scrollWidth - window.innerWidth')
     check('mobile: no horizontal overflow at title', ov <= 2, ov)
     page.screenshot(path=os.path.join(OUT, 'lifesimul-passport-home.png'))
@@ -164,7 +164,7 @@ def run_mobile(browser):
     check('GA4 configured with measurement ID G-5NQQ7HT6NN', 'G-5NQQ7HT6NN' in ga_cfg, ga_cfg)
     ga_gate = page.evaluate("""async () => { const t = await (await fetch('index.html')).text(); const head = t.slice(0, t.indexOf('</head>')); return { id: head.indexOf(\"gtag('config','G-5NQQ7HT6NN')\") >= 0, gate: head.indexOf(\"location.protocol==='file:'\") >= 0 && head.indexOf(\"location.protocol==='capacitor:'\") >= 0 && head.indexOf('window.Capacitor.isNativePlatform') >= 0 }; }""")
     check('GA4 snippet in <head> with web-only gate (file:/capacitor:/Capacitor.isNativePlatform)', ga_gate['id'] and ga_gate['gate'], ga_gate)
-    bundle = page.evaluate("""async () => { const r = await fetch('js/game.js'); const t = await r.text(); return {len: t.length, banner: t.indexOf('인생여권 배포용 번들') >= 0, hex: /_0x[0-9a-f]{3,}/.test(t)}; }""")
+    bundle = page.evaluate("""async () => { const r = await fetch('js/game.js'); const t = await r.text(); return {len: t.length, banner: t.indexOf('인생항로 배포용 번들') >= 0, hex: /_0x[0-9a-f]{3,}/.test(t)}; }""")
     check('js/game.js served is the obfuscated bundle (src/js preserved separately)', bundle['banner'] and bundle['hex'], bundle)
     check('obfuscated game bundle stays lean (< 400KB)', 0 < bundle['len'] < 400 * 1024, bundle['len'])
     check('birth picker defaults to random statistics', 'selected' in page.get_attribute('#birthRandom', 'class'))
